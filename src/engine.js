@@ -239,7 +239,9 @@
     for (const u of (cfg.extraUnavailable || [])) {     // [{teacher_id, day, period}]
       const d = cfg.days.indexOf(u.day);
       if (d < 0) continue;
-      (unav[u.teacher_id] = unav[u.teacher_id] || new Set()).add(d * P + u.period - 1);
+      const set = (unav[u.teacher_id] = unav[u.teacher_id] || new Set());
+      if (u.period === null || u.period === undefined || u.period === "" || u.period === "*") for (let p = 1; p <= P; p++) set.add(d * P + p - 1);   // ไม่ว่างทั้งวัน
+      else set.add(d * P + u.period - 1);
     }
     const free = D * P - Object.keys(locked).length;
     return { D, P, locked, unav, free };
@@ -305,6 +307,7 @@
       t.nTheory = ss.filter(s => s.anyTheory).length;
       t.nComputer = ss.filter(s => s.anyComputer).length;
       t.hours = ss[0].hours;
+      t.size = ss[0].kind === "elective" ? (ss[0].cap || 0) : t.groups.reduce((a, g) => a + ((data.groups.find(x => x.id === g) || {}).size || 0), 0);
       t.year = ss[0].year;
       t.subject = ss[0].subject;
       t.kind = ss[0].kind;
@@ -335,6 +338,11 @@
       slots.push(s);
     }
     const isFree = (k) => { const v = st.busy.get(k); return v === undefined || (ignore && ignore.has(v)); };
+    if (cfg.teacherMaxDay) for (const t of task.teachers) {
+      const mx = cfg.teacherMaxDay[t];
+      if (mx && !ignore && (st.teacherDay[t + "|" + d] || 0) + L > mx) return null;
+    }
+    const capOK = (r) => !cfg.roomCap || cfg.roomCap[r] === undefined || cfg.roomCap[r] >= (task.size || 0);
     for (const s of slots) {
       for (const g of task.groups) if (!isFree(K("G", g, s))) return null;
       for (const t of task.teachers) { if (!isFree(K("T", t, s))) return null; if (unav[t] && unav[t].has(s)) return null; }
@@ -342,7 +350,7 @@
     }
     const pick = (pool, n) => {
       if (!n) return [];
-      const ok = pool.filter(r => !task.fixedRooms.includes(r) && slots.every(s => isFree(K("R", r, s))));
+      const ok = pool.filter(r => !task.fixedRooms.includes(r) && capOK(r) && slots.every(s => isFree(K("R", r, s))));
       if (ok.length < n) return null;
       // เลือกห้องประจำของกลุ่มในชั้นปีเดียวกันก่อน เพื่อเหลือห้องอื่นไว้
       const home = new Set(st.homeByYear ? (st.homeByYear[task.year] || []) : []);
@@ -658,7 +666,7 @@
       }).map(([k, v]) => `กลุ่ม ${k.split("|")[0]} ${at(v[0])}: ${[...new Set(v.map(r => r.set || r.subject))].join(", ")}`);
     })());
     // 6 ผู้บริหาร
-    add("6. ผู้บริหารไม่สอนในเวลาประชุม (อังคาร คาบ 1-4)", rows.flatMap(r => r.teachers.filter(t => tm.unav[t] && tm.unav[t].has(r.slot))
+    add("6. ผู้สอนไม่สอนในเวลาที่ไม่ว่าง (ประชุมผู้บริหาร/ลา)", rows.flatMap(r => r.teachers.filter(t => tm.unav[t] && tm.unav[t].has(r.slot))
       .map(t => `${tName[t]} ${at(r)} ${r.subject}`)));
     // 7 ประเภทห้อง
     const comp = new Set(cfg.computerRooms.map(r => r.id)), theo = new Set(cfg.theoryRooms);
@@ -692,8 +700,16 @@
     const ccap = Object.fromEntries(cfg.computerRooms.map(r => [r.id, r.cap]));
     add("11. ความจุห้องเพียงพอ", rows.filter(r => {
       const n = r.kind === "elective" ? cfg.electiveCap : r.groups.reduce((a, g) => a + gsize[g], 0);
-      return r.rooms.some(x => (ccap[x] !== undefined && n > ccap[x]) || (theo.has(x) && n > cfg.theoryCapacity));
+      return r.rooms.some(x => (cfg.roomCap && cfg.roomCap[x] !== undefined) ? n > cfg.roomCap[x]
+        : ((ccap[x] !== undefined && n > ccap[x]) || (theo.has(x) && n > cfg.theoryCapacity)));
     }).map(r => `${r.subject} ${at(r)}`));
+    if (cfg.teacherMaxDay && Object.keys(cfg.teacherMaxDay).length) {
+      const td = {};
+      rows.forEach(r => r.teachers.forEach(t => { const k = t + "|" + Math.floor(r.slot / tm.P); td[k] = (td[k] || 0) + 1; }));
+      add("12. ผู้สอนสอนไม่เกินจำนวนคาบสูงสุดต่อวันที่กำหนด", Object.entries(td).filter(([k, n]) => {
+        const mx = cfg.teacherMaxDay[k.split("|")[0]]; return mx && n > mx;
+      }).map(([k, n]) => `${tName[k.split("|")[0]]} วัน${cfg.days[+k.split("|")[1]]} สอน ${n} คาบ (สูงสุด ${cfg.teacherMaxDay[k.split("|")[0]]})`));
+    }
     const passed = checks.filter(c => c.pass).length;
     const conflicts = checks.slice(1).reduce((a, c) => a + c.count, 0);
     return { checks, passed, total: checks.length, conflicts, missing: checks[0].count };

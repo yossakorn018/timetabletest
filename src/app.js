@@ -57,13 +57,95 @@
   };
 
   // ---------- 1) นำเข้า ----------
-  $("#file").onchange = (e) => loadFile(e.target.files[0]);
+  $("#file").onchange = (e) => loadFiles([...e.target.files]);
   const drop = $("#drop");
   ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
   ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
-  drop.addEventListener("drop", e => loadFile(e.dataTransfer.files[0]));
+  drop.addEventListener("drop", e => loadFiles([...e.dataTransfer.files]));
+
+  // ---------- นำเข้าแบบหลายไฟล์ + จับคู่คอลัมน์ ----------
+  async function loadFiles(files) {
+    files = files.filter(Boolean);
+    if (!files.length) return;
+    const csv = files.some(f => /\.csv$/i.test(f.name));
+    if (files.length === 1 && !csv) return loadFile(files[0]);
+    if (files.some(f => /\.json$/i.test(f.name))) return toast("ไฟล์ JSON ให้นำเข้าทีละไฟล์", "err");
+    try {
+      const tables = [];
+      for (const f of files) {
+        if (/\.csv$/i.test(f.name)) tables.push({ name: f.name, rows: TT.Import.parseCSV(await f.text()) });
+        else {
+          if (typeof XLSX === "undefined") return toast("โหลดไลบรารีอ่าน Excel ไม่ได้ ตรวจอินเทอร์เน็ต", "err");
+          const wb = XLSX.read(await f.arrayBuffer());
+          wb.SheetNames.forEach(n => tables.push({ name: f.name + " › " + n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null }) }));
+        }
+      }
+      $("#fileName").textContent = `${files.length} ไฟล์ (${tables.length} ตาราง): ${files.map(f => f.name).join(", ")}`;
+      openMapper(tables);
+    } catch (err) { toast("อ่านไฟล์ไม่ได้: " + err.message, "err"); }
+  }
+  function openMapper(tables) {
+    const IM = TT.Import;
+    let mem = null;
+    try { mem = JSON.parse(localStorage.getItem("tt_colmap") || "null"); } catch (e) { /* ignore */ }
+    S.map = { P: IM.prepare(tables) };
+    S.map.m = IM.guessMapping(S.map.P, mem);
+    $("#preview").hidden = true;
+    $("#mapBox").hidden = false;
+    renderMapper();
+    $("#mapBox").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function renderMapper() {
+    const IM = TT.Import, { P, m } = S.map;
+    $("#mapGrid").innerHTML = Object.entries(IM.SCHEMA).map(([k, def]) => {
+      const cur = m[k], src = cur.source >= 0 ? P[cur.source] : null;
+      const opts = `<option value="-1">— ไม่มี —</option>` + P.map((t, i) => `<option value="${i}" ${i === cur.source ? "selected" : ""}>${esc(t.name)}</option>`).join("");
+      const fields = src ? Object.entries(def.fields).map(([f, fd]) => `<label>${esc(fd.label)}${fd.req ? " *" : ""}
+          <select data-k="${k}" data-f="${f}"><option value="">—</option>${src.headers.map((h, i) => `<option value="${i}" ${cur.cols[f] === i ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></label>`).join("") : "";
+      const sample = src ? `<small class="muted">ตัวอย่าง: ${esc(src.headers.join(" | "))} → ${esc((src.rows[0] || []).join(" | "))} (${src.rows.length} แถว)</small>` : "";
+      return `<div class="mapcard ${src ? "" : "empty"}"><b>${esc(def.label)}</b>${cur.byContent ? ' <span class="tag">ดูจากเนื้อหา</span>' : ""}
+        <label>มาจากไฟล์ <select data-src="${k}">${opts}</select></label>${fields}${sample}</div>`;
+    }).join("");
+    $("#mapGrid").querySelectorAll("select[data-src]").forEach(s => s.onchange = () => {
+      const i = +s.value, k = s.dataset.src;
+      m[k] = { source: i, cols: i >= 0 ? IM.mapColumns(P[i], k) : {} };
+      renderMapper();
+    });
+    $("#mapGrid").querySelectorAll("select[data-f]").forEach(s => s.onchange = () => {
+      const c = m[s.dataset.k].cols;
+      if (s.value === "") delete c[s.dataset.f]; else c[s.dataset.f] = +s.value;
+      renderMapIssues();
+    });
+    renderMapIssues();
+  }
+  function renderMapIssues() {
+    const iss = TT.Import.checkMapping(S.map.P, S.map.m);
+    $("#mapIssues").innerHTML = iss.length ? iss.map(i => `<li class="${i.level}">⛔ ${esc(i.msg)}<br><small>วิธีแก้: ${esc(i.fix)}</small></li>`).join("")
+      : `<li class="ok">✅ จับคู่ครบ พร้อมสร้างชุดข้อมูล</li>`;
+    $("#mapApply").disabled = iss.length > 0;
+  }
+  $("#mapApply").onclick = () => {
+    const IM = TT.Import, { P, m } = S.map;
+    const list = (s) => s.split(",").map(x => x.trim()).filter(Boolean);
+    const base = JSON.parse(JSON.stringify(S.cfgBase || S.cfg));
+    base.combinePrefixes = list($("#mapCombine").value);
+    base.fixedRooms = list($("#mapFixed").value).map(x => { const [kw, room] = x.split("="); return { kw: (kw || "").trim(), room: (room || "").trim() }; }).filter(x => x.kw && x.room);
+    base.managerRoles = list($("#mapMgr").value);
+    const ds = IM.buildDataset(P, m, base);
+    try { localStorage.setItem("tt_colmap", JSON.stringify(IM.rememberable(P, m))); } catch (e) { /* ignore */ }
+    S.cfgBase = S.cfgBase || S.cfg;
+    S.cfg = ds.cfg; S.scale = 1;
+    S.sheets = { dataset: ds.data };
+    S.draft = ds.data;
+    $("#cfg").value = JSON.stringify(S.cfg, null, 2);
+    $("#mapBox").hidden = true;
+    parseDraft(true);
+    toast(`สร้างชุดข้อมูลแล้ว: ${ds.data.sections.length} ตอนเรียน ${ds.data.groups.length} กลุ่ม — ตรวจข้อมูลด้านล่าง`, "ok");
+  };
+
   async function loadFile(f) {
     if (!f) return;
+    $("#mapBox").hidden = true;
     if (/\.json$/i.test(f.name)) {
       try {
         const ds = JSON.parse(await f.text());
@@ -81,6 +163,8 @@
     if (typeof XLSX === "undefined") { toast("โหลดไลบรารีอ่าน Excel ไม่ได้ ตรวจอินเทอร์เน็ต", "err"); return; }
     try {
       const wb = XLSX.read(await f.arrayBuffer());
+      const tables = wb.SheetNames.map(n => ({ name: f.name + " › " + n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null }) }));
+      if (TT.Import.looksRelational(tables)) { $("#fileName").textContent = `${f.name} — ${wb.SheetNames.length} ชีต (ชุดตารางหลายตาราง)`; return openMapper(tables); }
       S.sheets = wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null, blankrows: true }) }));
       $("#fileName").textContent = `${f.name} — ${wb.SheetNames.length} ชีต (${wb.SheetNames.join(", ")})`;
       parseDraft();

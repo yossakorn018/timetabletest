@@ -353,6 +353,14 @@ a.manual:hover { background: rgba(255,255,255,.28); }
   .legend { margin: 6px 0 0; font-size: 11px; }
   .print-foot { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
 }
+
+/* ---------- จับคู่คอลัมน์ ---------- */
+.mapgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 10px 0; }
+.mapcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
+.mapcard.empty { background: #fafbfd; border-style: dashed; }
+.mapcard label { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.mapcard select { max-width: 60%; padding: 4px 6px; }
+.mapcard small { font-size: 11.5px; word-break: break-all; }
 </style>
 </head>
 <body>
@@ -417,12 +425,12 @@ a.manual:hover { background: rgba(255,255,255,.28); }
 </nav>
 <main>
 <section class="tab" id="import">
-  <h2>นำเข้าไฟล์รายวิชา (Excel)</h2>
-  <p class="muted">รองรับ 2 รูปแบบ: <b>Excel</b> (.xlsx/.xls) และ <b>ชุดข้อมูล JSON</b> ที่ส่งออกจากระบบ · Excel แยกชีตตามชั้นปี คอลัมน์: ที่ | รหัสวิชา | ชื่อรายวิชา | หน่วยกิต | กลุ่มวิชา | อาจารย์ผู้สอน | - | หมายเหตุ (* = ผู้บริหาร)</p>
+  <h2>นำเข้าข้อมูล (Excel / CSV / JSON)</h2>
+  <p class="muted">รองรับ 3 รูปแบบ: <b>ชุดตารางหลายไฟล์</b> (CSV หลายไฟล์ หรือ Excel หลายชีต: ห้อง ครู วิชา กลุ่ม เวลา ใครสอนอะไร การลงทะเบียน — ระบบเดาว่าไฟล์/คอลัมน์ไหนคืออะไร แล้วให้ตรวจก่อน), <b>Excel รายวิชาแบบมหาวิทยาลัย</b> และ <b>ชุดข้อมูล JSON</b> ที่ส่งออกจากระบบ · Excel รายวิชาแยกชีตตามชั้นปี คอลัมน์: ที่ | รหัสวิชา | ชื่อรายวิชา | หน่วยกิต | กลุ่มวิชา | อาจารย์ผู้สอน | - | หมายเหตุ (* = ผู้บริหาร)</p>
   <div class="drop" id="drop">
     <div class="ico">📂</div>
-    <div><b>ลากไฟล์ Excel มาวางที่นี่</b><br><span id="fileName" class="muted">หรือกดปุ่มเพื่อเลือกไฟล์ (.xlsx)</span></div>
-    <label class="filebtn">เลือกไฟล์ <input type="file" id="file" accept=".xlsx,.xls,.json"></label>
+    <div><b>ลากไฟล์มาวางที่นี่ (เลือกได้หลายไฟล์)</b><br><span id="fileName" class="muted">หรือกดปุ่มเพื่อเลือกไฟล์ (.xlsx / .csv / .json)</span></div>
+    <label class="filebtn">เลือกไฟล์ <input type="file" id="file" accept=".xlsx,.xls,.csv,.json" multiple></label>
     <button id="tplBtn" class="ghost">⬇ ไฟล์แม่แบบ</button>
   </div>
   <div class="samples"><b>หรือลองชุดข้อมูลตัวอย่าง:</b>
@@ -438,6 +446,18 @@ a.manual:hover { background: rgba(255,255,255,.28); }
     <textarea id="cfg" spellcheck="false"></textarea>
     <button id="cfgApply">บันทึกการตั้งค่า</button> <button id="cfgReset" class="ghost">คืนค่าเริ่มต้น</button>
   </details>
+  <div id="mapBox" class="panel" hidden>
+    <h3>🔗 จับคู่ไฟล์และคอลัมน์</h3>
+    <p class="muted">ระบบเดาให้แล้วจากชื่อไฟล์ หัวคอลัมน์ และเนื้อหาข้อมูล ตรวจให้ถูกแล้วกด "ใช้การจับคู่นี้" (ระบบจำการจับคู่ไว้ใช้ครั้งหน้า)</p>
+    <div id="mapGrid" class="mapgrid"></div>
+    <details><summary>เงื่อนไขพิเศษของชุดข้อมูลนี้ (ถ้ามี)</summary>
+      <div class="row"><label>วิชาที่เรียนรวม 2 กลุ่ม (รหัสขึ้นต้นด้วย คั่นด้วย ,) <input id="mapCombine" placeholder="เช่น 20000-1, 30000-1" size="28"></label></div>
+      <div class="row"><label>ห้องบังคับตามชื่อวิชา (คำ=ห้อง คั่นด้วย ,) <input id="mapFixed" placeholder="เช่น IOT=R6201" size="28"></label></div>
+      <div class="row"><label>คำในตำแหน่งที่นับเป็นผู้บริหาร <input id="mapMgr" value="manager, ผู้บริหาร, หัวหน้า" size="28"></label></div>
+    </details>
+    <ul class="issues" id="mapIssues"></ul>
+    <button id="mapApply" class="primary">✓ ใช้การจับคู่นี้</button>
+  </div>
   <div id="preview" hidden>
     <h3>สรุปข้อมูล</h3>
     <div class="cards" id="sumCards"></div>
@@ -841,7 +861,9 @@ a.manual:hover { background: rgba(255,255,255,.28); }
     for (const u of (cfg.extraUnavailable || [])) {     // [{teacher_id, day, period}]
       const d = cfg.days.indexOf(u.day);
       if (d < 0) continue;
-      (unav[u.teacher_id] = unav[u.teacher_id] || new Set()).add(d * P + u.period - 1);
+      const set = (unav[u.teacher_id] = unav[u.teacher_id] || new Set());
+      if (u.period === null || u.period === undefined || u.period === "" || u.period === "*") for (let p = 1; p <= P; p++) set.add(d * P + p - 1);   // ไม่ว่างทั้งวัน
+      else set.add(d * P + u.period - 1);
     }
     const free = D * P - Object.keys(locked).length;
     return { D, P, locked, unav, free };
@@ -907,6 +929,7 @@ a.manual:hover { background: rgba(255,255,255,.28); }
       t.nTheory = ss.filter(s => s.anyTheory).length;
       t.nComputer = ss.filter(s => s.anyComputer).length;
       t.hours = ss[0].hours;
+      t.size = ss[0].kind === "elective" ? (ss[0].cap || 0) : t.groups.reduce((a, g) => a + ((data.groups.find(x => x.id === g) || {}).size || 0), 0);
       t.year = ss[0].year;
       t.subject = ss[0].subject;
       t.kind = ss[0].kind;
@@ -937,6 +960,11 @@ a.manual:hover { background: rgba(255,255,255,.28); }
       slots.push(s);
     }
     const isFree = (k) => { const v = st.busy.get(k); return v === undefined || (ignore && ignore.has(v)); };
+    if (cfg.teacherMaxDay) for (const t of task.teachers) {
+      const mx = cfg.teacherMaxDay[t];
+      if (mx && !ignore && (st.teacherDay[t + "|" + d] || 0) + L > mx) return null;
+    }
+    const capOK = (r) => !cfg.roomCap || cfg.roomCap[r] === undefined || cfg.roomCap[r] >= (task.size || 0);
     for (const s of slots) {
       for (const g of task.groups) if (!isFree(K("G", g, s))) return null;
       for (const t of task.teachers) { if (!isFree(K("T", t, s))) return null; if (unav[t] && unav[t].has(s)) return null; }
@@ -944,7 +972,7 @@ a.manual:hover { background: rgba(255,255,255,.28); }
     }
     const pick = (pool, n) => {
       if (!n) return [];
-      const ok = pool.filter(r => !task.fixedRooms.includes(r) && slots.every(s => isFree(K("R", r, s))));
+      const ok = pool.filter(r => !task.fixedRooms.includes(r) && capOK(r) && slots.every(s => isFree(K("R", r, s))));
       if (ok.length < n) return null;
       // เลือกห้องประจำของกลุ่มในชั้นปีเดียวกันก่อน เพื่อเหลือห้องอื่นไว้
       const home = new Set(st.homeByYear ? (st.homeByYear[task.year] || []) : []);
@@ -1260,7 +1288,7 @@ a.manual:hover { background: rgba(255,255,255,.28); }
       }).map(([k, v]) => `กลุ่ม ${k.split("|")[0]} ${at(v[0])}: ${[...new Set(v.map(r => r.set || r.subject))].join(", ")}`);
     })());
     // 6 ผู้บริหาร
-    add("6. ผู้บริหารไม่สอนในเวลาประชุม (อังคาร คาบ 1-4)", rows.flatMap(r => r.teachers.filter(t => tm.unav[t] && tm.unav[t].has(r.slot))
+    add("6. ผู้สอนไม่สอนในเวลาที่ไม่ว่าง (ประชุมผู้บริหาร/ลา)", rows.flatMap(r => r.teachers.filter(t => tm.unav[t] && tm.unav[t].has(r.slot))
       .map(t => `${tName[t]} ${at(r)} ${r.subject}`)));
     // 7 ประเภทห้อง
     const comp = new Set(cfg.computerRooms.map(r => r.id)), theo = new Set(cfg.theoryRooms);
@@ -1294,8 +1322,16 @@ a.manual:hover { background: rgba(255,255,255,.28); }
     const ccap = Object.fromEntries(cfg.computerRooms.map(r => [r.id, r.cap]));
     add("11. ความจุห้องเพียงพอ", rows.filter(r => {
       const n = r.kind === "elective" ? cfg.electiveCap : r.groups.reduce((a, g) => a + gsize[g], 0);
-      return r.rooms.some(x => (ccap[x] !== undefined && n > ccap[x]) || (theo.has(x) && n > cfg.theoryCapacity));
+      return r.rooms.some(x => (cfg.roomCap && cfg.roomCap[x] !== undefined) ? n > cfg.roomCap[x]
+        : ((ccap[x] !== undefined && n > ccap[x]) || (theo.has(x) && n > cfg.theoryCapacity)));
     }).map(r => `${r.subject} ${at(r)}`));
+    if (cfg.teacherMaxDay && Object.keys(cfg.teacherMaxDay).length) {
+      const td = {};
+      rows.forEach(r => r.teachers.forEach(t => { const k = t + "|" + Math.floor(r.slot / tm.P); td[k] = (td[k] || 0) + 1; }));
+      add("12. ผู้สอนสอนไม่เกินจำนวนคาบสูงสุดต่อวันที่กำหนด", Object.entries(td).filter(([k, n]) => {
+        const mx = cfg.teacherMaxDay[k.split("|")[0]]; return mx && n > mx;
+      }).map(([k, n]) => `${tName[k.split("|")[0]]} วัน${cfg.days[+k.split("|")[1]]} สอน ${n} คาบ (สูงสุด ${cfg.teacherMaxDay[k.split("|")[0]]})`));
+    }
     const passed = checks.filter(c => c.pass).length;
     const conflicts = checks.slice(1).reduce((a, c) => a + c.count, 0);
     return { checks, passed, total: checks.length, conflicts, missing: checks[0].count };
@@ -1352,6 +1388,353 @@ a.manual:hover { background: rgba(255,255,255,.28); }
   };
 
   if (typeof module !== "undefined") module.exports = TT; else window.TT = TT;
+})();
+
+/* importer.js — นำเข้าข้อมูลหลายรูปแบบ แล้วแปลงเป็นชุดข้อมูลเดียวกับที่ engine ใช้
+ * รองรับ:
+ *   A) Excel รายวิชาแบบมหาวิทยาลัย (รอบภาค)        -> ใช้ TT.parseWorkbook เดิม
+ *   B) ชุดตารางหลายไฟล์ (CSV/ชีต) แบบ room, teacher, subject, group, timeslot, teach, register
+ * ขั้นตอน: readTables -> guessMapping (เดาเอง + ผู้ใช้แก้ได้) -> buildDataset -> {cfg, data}
+ * ไม่ผูกกับชื่อไฟล์หรือชื่อคอลัมน์ตายตัว: ใช้คำพ้อง + ดูเนื้อหาข้อมูลช่วยตัดสิน
+ */
+(function () {
+  const TT = (typeof module !== "undefined" && module.exports) ? require("./engine.js") : window.TT;
+  const IM = {};
+
+  // ---------- โครงตารางที่ระบบต้องการ: field -> คำพ้อง (ไทย/อังกฤษ) ----------
+  IM.SCHEMA = {
+    group:    { label: "กลุ่มเรียน", file: ["group", "class", "กลุ่ม", "student_group"], fields: {
+      id: { label: "รหัสกลุ่ม", req: true, syn: ["group_id", "groupid", "class", "class_id", "รหัสกลุ่ม", "กลุ่ม", "กลุ่มเรียน", "g"] },
+      name: { label: "ชื่อกลุ่ม", syn: ["group_name", "ชื่อกลุ่ม", "ชื่อกลุ่มเรียน", "name"] },
+      size: { label: "จำนวนผู้เรียน", syn: ["student_count", "students", "size", "จำนวนนักเรียน", "จำนวนนักศึกษา", "จำนวน"] },
+      year: { label: "ชั้นปี", syn: ["year", "ชั้นปี", "ปี", "level"] } } },
+    teacher:  { label: "ผู้สอน", file: ["teacher", "ครู", "อาจารย์", "staff"], fields: {
+      id: { label: "รหัสผู้สอน", req: true, syn: ["teacher_id", "teacherid", "รหัสครู", "รหัสอาจารย์", "id", "t"] },
+      name: { label: "ชื่อผู้สอน", syn: ["teacher_name", "ชื่อ-สกุล", "ชื่อสกุล", "ชื่อครู", "ชื่อ", "name"] },
+      role: { label: "ตำแหน่ง/บทบาท", syn: ["role", "ตำแหน่ง", "บทบาท", "position"] },
+      maxDay: { label: "สอนสูงสุดต่อวัน", syn: ["max_per_day", "maxperday", "สอนสูงสุดต่อวัน", "คาบสูงสุดต่อวัน"] } } },
+    room:     { label: "ห้อง", file: ["room", "ห้อง"], fields: {
+      id: { label: "รหัสห้อง", req: true, syn: ["room_id", "roomid", "รหัสห้อง", "ห้อง", "room"] },
+      name: { label: "ชื่อห้อง", syn: ["room_name", "roomname", "ชื่อห้อง", "name"] },
+      type: { label: "ประเภทห้อง", syn: ["room_type", "roomtype", "type", "ประเภท", "ประเภทห้อง"] },
+      cap: { label: "ความจุ", syn: ["capacity", "cap", "ความจุ", "จำนวนที่นั่ง", "seats"] } } },
+    subject:  { label: "รายวิชา", file: ["subject", "course", "วิชา", "รายวิชา"], fields: {
+      id: { label: "รหัสวิชา", req: true, syn: ["subject_id", "subjectid", "รหัสวิชา", "code", "subject", "s"] },
+      name: { label: "ชื่อวิชา", syn: ["subject_name", "ชื่อวิชา", "ชื่อรายวิชา", "name"] },
+      theory: { label: "ชั่วโมงทฤษฎี", req: true, syn: ["theory", "lecture", "ท", "ทฤษฎี", "บรรยาย"] },
+      practice: { label: "ชั่วโมงปฏิบัติ", syn: ["practice", "lab", "ป", "ปฏิบัติ"] },
+      credit: { label: "หน่วยกิต", syn: ["credit", "น", "หน่วยกิต"] },
+      room: { label: "ห้องที่บังคับ (ถ้ามี)", syn: ["room_id", "fixed_room", "ห้องเฉพาะ", "ห้องบังคับ"] } } },
+    timeslot: { label: "ช่วงเวลา", file: ["timeslot", "time", "slot", "คาบ", "เวลา"], fields: {
+      day: { label: "วัน", req: true, syn: ["day", "วัน"] },
+      period: { label: "คาบ", req: true, syn: ["period", "คาบ", "คาบที่"] },
+      start: { label: "เวลาเริ่ม", syn: ["start", "start_time", "เวลาเริ่ม", "เริ่ม"] },
+      locked: { label: "ล็อก/หมายเหตุ", syn: ["locked", "lock", "ล็อก", "หมายเหตุ", "note"] } } },
+    teach:    { label: "ผู้สอน-วิชา (ใครสอนวิชาไหน)", file: ["teach", "สอน"], fields: {
+      teacher: { label: "รหัสผู้สอน", req: true, syn: ["teacher_id", "teacher", "รหัสครู", "ครู", "t"] },
+      subject: { label: "รหัสวิชา", req: true, syn: ["subject_id", "subject", "รหัสวิชา", "วิชา", "s"] } } },
+    register: { label: "การลงทะเบียน (กลุ่มเรียนวิชาไหน)", file: ["register", "regis", "ลงทะเบียน", "enroll"], fields: {
+      group: { label: "รหัสกลุ่ม", req: true, syn: ["group_id", "group", "class", "กลุ่ม", "g"] },
+      subject: { label: "รหัสวิชา", req: true, syn: ["subject_id", "subject", "รหัสวิชา", "วิชา", "s"] } } },
+    unavailable: { label: "เวลาที่ผู้สอนไม่ว่าง (ถ้ามี)", optional: true, file: ["unavailable", "ไม่ว่าง", "busy"], fields: {
+      teacher: { label: "รหัสผู้สอน", req: true, syn: ["teacher_id", "teacher", "รหัสครู"] },
+      day: { label: "วัน", req: true, syn: ["day", "วัน"] },
+      period: { label: "คาบ (เว้นว่าง = ทั้งวัน)", syn: ["period", "คาบ"] } } }
+  };
+  const REQUIRED_TABLES = ["group", "teacher", "room", "subject", "teach", "register"];
+
+  const norm = (s) => String(s == null ? "" : s).replace(/^﻿/, "").toLowerCase().replace(/[\s_\-.()]/g, "");
+  const cell = (v) => (v === null || v === undefined) ? "" : String(v).replace(/^﻿/, "").trim();
+
+  // ---------- อ่าน CSV (รองรับเครื่องหมายคำพูด) ----------
+  IM.parseCSV = function (text) {
+    text = String(text).replace(/^﻿/, "");
+    const rows = []; let row = [], f = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"' && text[i + 1] === '"') { f += '"'; i++; }
+        else if (c === '"') q = false;
+        else f += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r") {
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(f); rows.push(row); row = []; f = "";
+      } else f += c;
+    }
+    if (f !== "" || row.length) { row.push(f); rows.push(row); }
+    return rows.filter(r => r.some(x => cell(x) !== ""));
+  };
+
+  // tables: [{name, rows}] -> ตัดแถวว่างด้านบน หาแถวหัวตาราง
+  IM.prepare = function (tables) {
+    return tables.map(t => {
+      const rows = t.rows.filter(r => r && r.some(x => cell(x) !== ""));
+      const h = rows.findIndex(r => r.filter(x => cell(x) !== "").length >= 2);
+      const headers = h >= 0 ? rows[h].map(cell) : [];
+      return { name: t.name, headers, rows: h >= 0 ? rows.slice(h + 1).map(r => headers.map((_, i) => cell(r[i]))) : [] };
+    });
+  };
+
+  // ข้อมูลชุดนี้เป็นแบบหลายตาราง (B) หรือไม่ — ใช้ตัดสินว่าจะเปิดหน้าจับคู่คอลัมน์
+  IM.looksRelational = function (tables) {
+    const P = IM.prepare(tables);
+    if (P.length < 3) return false;
+    const g = IM.guessMapping(P);
+    return REQUIRED_TABLES.filter(k => g[k].source >= 0).length >= 4;
+  };
+
+  // ---------- เดาการจับคู่ ----------
+  function colScore(header, syn) {
+    const h = norm(header);
+    if (!h) return 0;
+    let best = 0;
+    for (const s of syn) {
+      const n = norm(s);
+      if (h === n) best = Math.max(best, n.length <= 1 ? 2 : 10);
+      else if (n.length >= 3 && (h.includes(n) || n.includes(h) && h.length >= 3)) best = Math.max(best, 5);
+    }
+    return best;
+  }
+  function mapColumns(t, key) {
+    const fields = IM.SCHEMA[key].fields, used = new Set(), cols = {};
+    // ช่องที่ตรงชื่อแน่นอนได้ก่อน
+    const cand = [];
+    for (const [f, def] of Object.entries(fields))
+      t.headers.forEach((h, i) => { const s = colScore(h, def.syn); if (s) cand.push({ f, i, s }); });
+    cand.sort((a, b) => b.s - a.s);
+    for (const c of cand) if (cols[c.f] === undefined && !used.has(c.i)) { cols[c.f] = c.i; used.add(c.i); }
+    return cols;
+  }
+  IM.mapColumns = mapColumns;
+  function tableScore(t, key) {
+    const def = IM.SCHEMA[key], cols = mapColumns(t, key);
+    const req = Object.entries(def.fields).filter(([, d]) => d.req).map(([f]) => f);
+    const reqHit = req.filter(f => cols[f] !== undefined).length;
+    let s = reqHit * 10 + (Object.keys(cols).length - reqHit) * 3;
+    if (reqHit < req.length) s -= 15;
+    const fname = norm(t.name);
+    if (def.file.some(w => fname.includes(norm(w)))) s += 8;
+    // ตารางความสัมพันธ์มี 2 คอลัมน์ ตารางหลักมีหลายคอลัมน์
+    if ((key === "teach" || key === "register") && t.headers.length > 3) s -= 10;
+    return s;
+  }
+
+  // ใช้เนื้อหาช่วยตัดสินตาราง 2 คอลัมน์ที่ชื่อไม่บอกอะไร (เช่น data7.csv หัว G,S)
+  function contentHint(P, map) {
+    const ids = (key) => {
+      const m = map[key]; if (!m || m.source < 0 || m.cols.id === undefined) return new Set();
+      return new Set(P[m.source].rows.map(r => r[m.cols.id]));
+    };
+    const G = ids("group"), T = ids("teacher"), S = ids("subject");
+    const frac = (vals, set) => vals.length ? vals.filter(v => set.has(v)).length / vals.length : 0;
+    for (const key of ["teach", "register"]) {
+      const taken = new Set(Object.values(map).map(m => m.source));
+      if (map[key].source >= 0) continue;
+      let best = null;
+      P.forEach((t, i) => {
+        if (taken.has(i) || t.headers.length < 2) return;
+        const c0 = t.rows.map(r => r[0]), c1 = t.rows.map(r => r[1]);
+        const who = key === "teach" ? T : G;
+        const sA = frac(c0, who) + frac(c1, S), sB = frac(c1, who) + frac(c0, S);
+        const s = Math.max(sA, sB);
+        if (s > 1.5 && (!best || s > best.s)) best = { i, s, swap: sB > sA };
+      });
+      if (best) {
+        const a = key === "teach" ? "teacher" : "group";
+        map[key] = { source: best.i, cols: best.swap ? { [a]: 1, subject: 0 } : { [a]: 0, subject: 1 }, byContent: true };
+      }
+    }
+  }
+
+  IM.guessMapping = function (P, remembered) {
+    const keys = Object.keys(IM.SCHEMA), map = {};
+    keys.forEach(k => { map[k] = { source: -1, cols: {} }; });
+    // จับคู่ตาราง: เลือกคู่ (ตาราง, ประเภท) ที่คะแนนสูงสุดก่อน ไม่ใช้ซ้ำ
+    const pairs = [];
+    P.forEach((t, i) => keys.forEach(k => pairs.push({ i, k, s: tableScore(t, k) })));
+    pairs.sort((a, b) => b.s - a.s);
+    const usedT = new Set();
+    for (const p of pairs) {
+      if (p.s < 15 || map[p.k].source >= 0 || usedT.has(p.i)) continue;
+      map[p.k] = { source: p.i, cols: mapColumns(P[p.i], p.k) };
+      usedT.add(p.i);
+    }
+    contentHint(P, map);
+    // การจับคู่ที่ผู้ใช้เคยแก้ไว้ (จำตามชื่อหัวคอลัมน์)
+    if (remembered) keys.forEach(k => {
+      const r = remembered[k]; if (!r) return;
+      const i = P.findIndex(t => t.headers.join("|") === r.headers);
+      if (i >= 0) map[k] = { source: i, cols: Object.assign({}, r.cols) };
+    });
+    return map;
+  };
+  IM.rememberable = function (P, map) {
+    const out = {};
+    for (const [k, m] of Object.entries(map)) if (m.source >= 0) out[k] = { headers: P[m.source].headers.join("|"), cols: m.cols };
+    return out;
+  };
+
+  // ---------- ตรวจการจับคู่ ----------
+  IM.checkMapping = function (P, map) {
+    const issues = [];
+    for (const [k, def] of Object.entries(IM.SCHEMA)) {
+      const m = map[k];
+      if (!m || m.source < 0) {
+        if (!def.optional && k !== "timeslot") issues.push({ level: "error", msg: `ยังไม่ได้เลือกไฟล์/ชีตสำหรับ "${def.label}"`, fix: "เลือกในช่อง 'มาจากไฟล์' ของหัวข้อนี้" });
+        continue;
+      }
+      for (const [f, fd] of Object.entries(def.fields))
+        if (fd.req && m.cols[f] === undefined) issues.push({ level: "error", msg: `${def.label}: ยังไม่ได้เลือกคอลัมน์ "${fd.label}"`, fix: "เลือกคอลัมน์ในช่องนี้" });
+    }
+    return issues;
+  };
+
+  const DAY_ALIASES = [
+    ["จันทร์", "จ", "mon", "monday"], ["อังคาร", "อ", "tue", "tuesday"], ["พุธ", "พ", "wed", "wednesday"],
+    ["พฤหัสบดี", "พฤหัส", "พฤ", "thu", "thursday"], ["ศุกร์", "ศ", "fri", "friday"], ["เสาร์", "ส", "sat", "saturday"], ["อาทิตย์", "อา", "sun", "sunday"]
+  ];
+  IM.dayName = function (s) {
+    const n = norm(s).replace(/^วัน/, "");
+    for (const a of DAY_ALIASES) if (a.some(x => norm(x) === n)) return a[0];
+    return cell(s);
+  };
+
+  // ---------- สร้างชุดข้อมูล ----------
+  IM.buildDataset = function (P, map, baseCfg) {
+    const cfg = JSON.parse(JSON.stringify(baseCfg || TT.DEFAULT_CONFIG));
+    const W = [];
+    const rowsOf = (k) => { const m = map[k]; return m && m.source >= 0 ? P[m.source].rows.map(r => {
+      const o = {}; for (const [f, i] of Object.entries(m.cols)) o[f] = cell(r[i]); return o; }) : []; };
+    const num = (v, d) => { const n = parseFloat(String(v).replace(/[^\d.]/g, "")); return isFinite(n) ? n : d; };
+
+    // ช่วงเวลา
+    const ts = rowsOf("timeslot");
+    if (ts.length) {
+      const days = [...new Set(ts.map(r => IM.dayName(r.day)))];
+      const P_ = Math.max(...ts.map(r => num(r.period, 0)));
+      cfg.days = days; cfg.periods = P_;
+      const lk = ts.filter(r => r.locked && !/^(no|false|0|-)$/i.test(r.locked));
+      if (lk.length) cfg.locked = lk.map(r => ({ day: IM.dayName(r.day), period: num(r.period), label: r.locked }));
+      const st = ts.find(r => num(r.period) === 1 && r.start);
+      if (st) cfg.startHour = num(st.start.split(":")[0], cfg.startHour);
+    }
+    cfg.locked = cfg.locked.filter(l => l.period <= cfg.periods);
+
+    // ห้อง
+    const roomRows = rowsOf("room");
+    const isTheory = (t) => /ทฤษฎี|บรรยาย|theory|lecture|class/i.test(t);
+    cfg.theoryRooms = []; cfg.computerRooms = []; cfg.facilities = []; cfg.roomCap = {}; cfg.roomName = {};
+    const seenRoom = new Set();
+    roomRows.forEach(r => {
+      if (!r.id) return;
+      if (seenRoom.has(r.id)) { W.push({ level: "error", msg: `รหัสห้อง ${r.id} ซ้ำ`, fix: "ลบแถวที่ซ้ำในไฟล์ห้อง" }); return; }
+      seenRoom.add(r.id);
+      const cap = num(r.cap, 0);
+      if (cap) cfg.roomCap[r.id] = cap;
+      if (r.name) cfg.roomName[r.id] = r.name;
+      if (isTheory(r.type || "")) cfg.theoryRooms.push(r.id);
+      else cfg.computerRooms.push({ id: r.id, cap: cap || 999 });
+    });
+    if (!roomRows.length) W.push({ level: "error", msg: "ไม่มีข้อมูลห้อง", fix: "เลือกไฟล์ห้องในหน้าจับคู่" });
+    cfg.theoryCapacity = Math.max(0, ...cfg.theoryRooms.map(r => cfg.roomCap[r] || 0)) || 999;
+    cfg.labLabel = "ห้องปฏิบัติ";
+
+    // ผู้สอน
+    const mgrRe = new RegExp((cfg.managerRoles || ["manager", "ผู้บริหาร", "หัวหน้า", "รองผู้อำนวยการ", "ผู้อำนวยการ"]).join("|"), "i");
+    const teachers = [], tSet = new Set();
+    cfg.teacherMaxDay = {};
+    rowsOf("teacher").forEach(r => {
+      if (!r.id || tSet.has(r.id)) return;
+      tSet.add(r.id);
+      teachers.push({ id: r.id, name: r.name || r.id, role: mgrRe.test(r.role || "") ? "Manager" : "Teacher", title: r.role || "" });
+      const mx = num(r.maxDay, 0); if (mx) cfg.teacherMaxDay[r.id] = mx;
+    });
+
+    // กลุ่ม
+    const groups = [];
+    rowsOf("group").forEach(r => {
+      if (!r.id) return;
+      const y = num(r.year, NaN);
+      groups.push({ id: r.id, name: r.name || r.id, year: isFinite(y) ? y : 1, size: num(r.size, 0), home: "" });
+      if (!num(r.size, 0)) W.push({ level: "warn", msg: `กลุ่ม ${r.id} ไม่มีจำนวนผู้เรียน`, fix: "ใส่จำนวนผู้เรียน ระบบจะตรวจความจุห้องไม่ได้ถ้าไม่มี" });
+    });
+    const gById = Object.fromEntries(groups.map(g => [g.id, g]));
+    cfg.groups = {}; groups.forEach(g => { cfg.groups[g.year] = cfg.groups[g.year] || [0, g.size]; cfg.groups[g.year][0]++; });
+    cfg.homeRooms = {}; cfg.noScheduleYears = [];
+
+    // รายวิชา
+    const subj = {};
+    rowsOf("subject").forEach(r => {
+      if (!r.id) return;
+      subj[r.id] = { code: r.id, name: r.name || r.id, lec: num(r.theory, 0), pra: num(r.practice, 0), credit: r.credit, room: r.room || "" };
+    });
+    // ห้องบังคับตามคำในชื่อวิชา (ตั้งค่าได้) เช่น [{kw:"IOT", room:"R6201"}]
+    (cfg.fixedRooms || []).forEach(fr => Object.values(subj).forEach(s => { if (!s.room && (s.name + " " + s.code).includes(fr.kw)) s.room = fr.room; }));
+
+    // ใครสอนอะไร
+    const canTeach = {};
+    rowsOf("teach").forEach(r => {
+      if (!tSet.has(r.teacher)) { W.push({ level: "warn", msg: `ไฟล์ผู้สอน-วิชา: ไม่รู้จักผู้สอน ${r.teacher}`, fix: "ตรวจรหัสผู้สอนให้ตรงกับไฟล์ผู้สอน" }); return; }
+      (canTeach[r.subject] = canTeach[r.subject] || []).push(r.teacher);
+    });
+
+    // ตอนเรียน: 1 แถวลงทะเบียน = 1 ตอนเรียน; วิชาที่ตั้งให้เรียนรวม จับคู่ 2 กลุ่ม
+    const reg = rowsOf("register");
+    const load = {}; teachers.forEach(t => { load[t.id] = 0; });
+    const sections = [], subjects = [], subjUsed = new Set();
+    const combineRe = (cfg.combinePrefixes || []).length ? new RegExp("^(" + cfg.combinePrefixes.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")") : null;
+    const bySubject = {};
+    reg.forEach(r => {
+      if (!gById[r.group]) { W.push({ level: "error", msg: `ลงทะเบียน: ไม่รู้จักกลุ่ม ${r.group}`, fix: "ตรวจรหัสกลุ่มให้ตรงกับไฟล์กลุ่มเรียน" }); return; }
+      if (!subj[r.subject]) { W.push({ level: "error", msg: `ลงทะเบียน: ไม่รู้จักวิชา ${r.subject}`, fix: "เพิ่มวิชานี้ในไฟล์รายวิชา" }); return; }
+      (bySubject[r.subject] = bySubject[r.subject] || []).push(r.group);
+    });
+    for (const [code, gs] of Object.entries(bySubject)) {
+      const s = subj[code], hours = s.lec + s.pra;
+      subjUsed.add(code);
+      if (!hours) { W.push({ level: "warn", msg: `${code} ${s.name}: ชั่วโมง ท+ป = 0 จึงไม่จัดคาบ`, fix: "ตรวจคอลัมน์ทฤษฎี/ปฏิบัติ" }); continue; }
+      const cand = canTeach[code] || [];
+      if (!cand.length) { W.push({ level: "error", msg: `${code} ${s.name}: ไม่มีผู้สอนที่สอนวิชานี้ได้`, fix: "เพิ่มแถวในไฟล์ผู้สอน-วิชา" }); continue; }
+      const units = [];
+      if (combineRe && combineRe.test(code)) { for (let i = 0; i < gs.length; i += 2) units.push(gs.slice(i, i + 2)); }
+      else gs.forEach(g => units.push([g]));
+      for (const u of units) {
+        // เลือกผู้สอนที่ภาระน้อยที่สุดในบรรดาคนที่สอนวิชานี้ได้ (ล็อก 1 คนต่อวิชาต่อกลุ่ม)
+        const t = cand.slice().sort((a, b) => load[a] - load[b] || (a < b ? -1 : 1))[0];
+        load[t] += hours;
+        const lab = s.pra > 0;
+        const fixed = s.room ? [s.room] : [];
+        if (s.room && !seenRoom.has(s.room)) W.push({ level: "error", msg: `${code}: ห้องบังคับ ${s.room} ไม่มีในไฟล์ห้อง`, fix: "ตรวจรหัสห้อง" });
+        sections.push({ id: "S" + String(sections.length + 1).padStart(3, "0"), subject: code, name: s.name, year: gById[u[0]].year,
+          teachers: [t], hours, groups: u, rooms: fixed, anyTheory: !fixed.length && !lab, anyComputer: !fixed.length && lab,
+          kind: u.length > 1 ? "combined" : (lab ? "computer" : "theory"), consecutive: false, set: null, cap: null });
+      }
+      subjects.push({ code, name: s.name, year: gById[gs[0]].year, cat: s.pra > 0 ? "ปฏิบัติ" : "ทฤษฎี",
+        credit: `${s.credit || ""}(${s.lec}-${s.pra})`, lec: s.lec, pra: s.pra, hours, facility: s.room, teachers: [...new Set(sections.filter(x => x.subject === code).flatMap(x => x.teachers))] });
+    }
+    // ตรวจล่วงหน้า: มีห้องที่จุผู้เรียนได้ไหม
+    sections.forEach(x => {
+      const size = x.groups.reduce((a, g) => a + gById[g].size, 0);
+      const pool = x.rooms.length ? x.rooms : x.anyComputer ? cfg.computerRooms.map(r => r.id) : cfg.theoryRooms;
+      const big = Math.max(0, ...pool.map(r => cfg.roomCap[r] || 999));
+      if (size > big) W.push({ level: "error", msg: `${x.subject} ${x.name} [${x.groups.join(",")}]: ผู้เรียน ${size} คน แต่ห้อง${x.anyComputer ? "ปฏิบัติ" : x.rooms.length ? " " + x.rooms[0] : "ทฤษฎี"}จุได้มากสุด ${big} คน`,
+        fix: x.groups.length > 1 ? "วิชานี้ถูกตั้งให้เรียนรวม ตรวจการตั้งค่าเรียนรวม (combinePrefixes) ว่าครอบคลุมวิชานี้จริงไหม" : "เพิ่มห้องที่ใหญ่ขึ้น หรือแก้ประเภทห้อง" });
+    });
+    Object.keys(subj).filter(c => !subjUsed.has(c)).forEach(c => W.push({ level: "info", msg: `วิชา ${c} ไม่มีกลุ่มลงทะเบียน จึงไม่จัด`, fix: "" }));
+
+    // เวลาไม่ว่างเพิ่มเติม
+    cfg.extraUnavailable = (cfg.extraUnavailable || []).concat(rowsOf("unavailable").map(r => ({
+      teacher_id: r.teacher, day: IM.dayName(r.day), period: r.period ? num(r.period) : null })));
+
+    cfg.managers = [];
+    cfg.categories = cfg.categories || {};
+    return { cfg, data: { teachers, groups, subjects, sections, warnings: W } };
+  };
+
+  if (typeof module !== "undefined" && module.exports) module.exports = IM;
+  else (window.TT || {}).Import = IM;
 })();
 </script>
 <script>window.EMBED={"fileName": "ข้อมูลรายวิชา_ver2.xlsx", "sheets": [{"name": "ชั้นปีที่1", "rows": [["คณะศึกษาศาสตร์ มหาวิทยาลัยการกีฬาแห่งชาติ วิทยาเขตกระบี่   ชั้นปีที่ 1 ", null, null, null, null, null, null, null], ["ที่", "รหัสวิชา", "ชื่อรายวิชา", "หน่วยกิต", "กลุ่มวิชา", "อาจารย์ผู้สอน", null, null], [1, "มศ 041017", "ภาษาไทยเพื่อการสื่อสารในศตวรรษที่ 21", "3(3-0-6)", "วิชาภาษา", "อ.ดร.ภาสกร ชาญจิราวดี", null, null], [2, "สศ 021011", "คนกีฬาสู่วิถีพลเมืองสร้างสรรค์", "3(3-0-6)", "วิชาสังคมศาสตร์และมนุษยศาสตร์", "ผศ.ดร.ปรียาณัฐ บัวทองจันทร์", null, null], [3, "กศ 051014", "จิตวิทยาสำหรับครู", "3(2-2-5)", "วิชาชีพครู", "อ.วรรณา นิ่มวุ่น", null, null], [4, "กศ 032010  ", "เทคโนโลยีดิจิทัลเพื่อพัฒนานวัตกรรมฯ              ", "3(2-2-5)", "นวัตกรรมและเทคโนโลยี", "อ.ดร.กานตินุช  สถิรมนัส", null, null], [5, "กศ 071001  ", "ปฏิบัติการวิชาชีพระหว่างเรียน 1", "1(90) ", "วิชาชีพครู", "อ.สิบเอกสุรชัย แซ่ด่าน", null, "* ผู้บริหาร"], [null, null, null, "เรียน 4 ชม.เรียนรวมทั้งชั้นปี", null, "อ.วรรณา นิ่มวุ่น", null, null], [6, "สข 001024", "กายวิภาคศาสตร์และสรีรวิทยา  ", "3(3-0-6)", "วิชาบังคับ", "รศ.ดร.ก้องเกียรติ  เชยชม", null, null], [7, "พล 051383", "ทักษะและการจัดการเรียนรู้ กีฬากระบี่กระบอง", "2(1-2-3)", "ทักษะและการสอนกีฬา", "อ.สุขสวัสดิ์  แย้มศรี", null, null], [8, "พล 031519", "ทักษะและการจัดการเรียนรู้ กีฬาว่ายน้ำ", "2(1-2-3)", "ทักษะและการสอนกีฬา", "อ.นฤเบศภ์  ขวัญเพชร", null, null], ["รวม 8 รายวิชา 27 คาบ", null, null, null, null, null, null, null], [null, null, null, null, null, null, null, null]]}, {"name": "ชั้นปีที่2", "rows": [["คณะศึกษาศาสตร์ มหาวิทยาลัยการกีฬาแห่งชาติ วิทยาเขตกระบี่   ชั้นปีที่ 2", null, null, null, null, null, null, null], ["ที่", "รหัสวิชา", "ชื่อรายวิชา", "หน่วยกิต", "กลุ่มวิชา", "อาจารย์ผู้สอน", null, null], [1, "วท 091010", "คณิตศาสตร์ในชีวิตประจำวัน   ", "3(2-2-5)", "คณิตศาสตร์", "อ.เฉลิมวิชญ์  กุลศิริ", null, null], [2, "พล 072166", "ลูกเสือและยุวกาชาด ", "2(1-2-3)", "วิชาบังคับ", "อ.สมพงค์  แก้วเวหา", null, null], [3, "กศ 022039  ", "การพัฒนาหลักสูตร                                       ", "3(2-2-5)", "วิชาชีพครู", "อ.สุมน  เกลาฉีด", null, null], [4, "พล 012254", "ภาษาอังกฤษสำหรับวิชาชีพพลศึกษา  ", "2(1-2-3)", "วิชาภาษา", "ผศ.ปรัศนี ช่วยการ ซอลีฮี", null, "*"], [5, "กศ 072002", "ปฏิบัติการวิชาชีพระหว่างเรียน 2", "1(90)", "วิชาชีพครู", "ผศ.ธรณัส  ปัญญาไข", null, "*"], [null, null, null, "เรียน 4 ชม.เรียนรวมทั้งชั้นปี", null, "อ.ดร.กานตินุช สถิรมนัส", null, null], [6, "พล 051381", "ทักษะและการจัดการเรียนรู้กีฬามวยไทย", "2(1-2-3)", "ทักษะและการสอนกีฬา", "อ.สุธน  เพ็ชรนิล", null, null], [7, "พล 061126", "ทักษะและการจัดการเรียนรู้ การช่วยชีวิตทางน้ำ", "2(1-2-3)", "ทักษะและการสอนกีฬา", "ผศ.กู้เกียรติ  บุญมี", null, "*"], [8, "วท 061006", "รักษ์สิ่งแวดล้อม  ", "3(3-0-6)", "วิทยาศาสตร์", "อ.ดร.รุ่งโรจน์ ไกรสิทธิพาณิชย์", null, null], [9, "พล 042262", "ทักษะกีฬาฟุตซอล", "1(0-2-1)", "ทักษะและการสอนกีฬาขั้นสูง", "รศ.ดร.ก้องเกียรติ  เชยชม", null, null], [null, "พล 042270", "ทักษะกีฬาแฮนด์บอล", "เลือกเรียน 1 รายวิชา ", null, "อ.ดร.ภานุ  ศรีวิสุทธิ์", null, "*"], [null, "พล 032577", "ทักษะกีฬาเทเบิลเทนนิส", "1 รายวิชาไม่เกิน 20 คน", null, "อ.ดร.สุนันทา  สุพรรณ", null, null], [null, "พล 032576", "ทักษะกีฬาเทนนิส", null, null, "ผศ.กู้เกียรติ  บุญมี", null, null], [null, "พล 032613", "ทักษะกีฬาปีนผา", null, null, "อ.สุธน  เพ็ชรนิล", null, null], [null, "พล 044272", "ทักษะกีฬาเทคบอล", null, null, "อ.สมพงค์  แก้วเวหา", null, null], [null, "พล 032583", "ทักษะกีฬามวยปล้ำ", null, null, "อ.นฤเบศภ์  ขวัญเพชร", null, null], [null, "พล 042267", "ทักษะกีฬาวอลเลย์บอลชายหาด", null, null, "อ.นฤณัฐ  ไชยเจริญ", null, null], ["รวม 9 รายวิชา 29คาบ", null, null, null, null, null, null, null]]}, {"name": "ชั้นปีที่3", "rows": [["คณะศึกษาศาสตร์ มหาวิทยาลัยการกีฬาแห่งชาติ วิทยาเขตกระบี่   ชั้นปีที่ 3", null, null, null, null, null, null, null], ["ที่", "รหัสวิชา", "ชื่อรายวิชา", "หน่วยกิต", "กลุ่มวิชา", "อาจารย์ผู้สอน", null, null], [1, "สข 012091", "เพศศึกษาและชีวิตครอบครัว ", "3(3-0-6)", "วิชาบังคับ", "อ.ดร.ภาสกร  ชาญจิราวดี", null, null], [2, "กศ 043018", "การวัดและประเมินผลการศึกษาและการเรียนรู้", "3(2-2-5)", "วิชาบังคับ", "ผศ.ดร.ยานี  จรคงสี", null, "* ผู้บริหาร"], [3, "พล 013159", "นวัตกรรมและเทคโนโลยีสารสนเทศ ทางพลศึกษา", "2(1-2-3)", "นวัตกรรมและเทคโนโลยี", "ผศ.ธรณัส ปัญญาไข", null, null], [null, null, null, null, null, "อ.ดร.สุนันทา  สุพรรณ", null, null], [4, "กศ 021036", "ปฏิบัติการสอนในสถานศึกษา 3", "2(90)", "วิชาชีพครู", "อ.สุธน  เพ็ชรนิล", null, null], [null, null, null, "เรียน 4 ชม. เรียนรวมทั้งชั้นปี", null, "อ.ดร.ภาสกร  ชาญจิราวดี", null, null], [5, "พล 032407", "ทักษะกีฬายิมนาสติก", "1(0-2-1)", "ทักษะและการสอนกีฬา", "อ.สุขสวัสดิ์  แย้มศรี", null, null], [6, "พล 072133", "กิจกรรมเข้าจังหวะ", "1(0-2-1)", "ทักษะและการสอนกีฬา", "อ.ดร.สุนันทา  สุพรรณ", null, null], [7, "สข 013081", "โปรแกรมสุขภาพในโรงเรียน", "3(2-2-5)", "วิชาบังคับ", "อ.นฤณัฐ  ไชยเจริญ", null, null], [8, "พล 033451", "การตัดสินกีฬากรีฑา", "2(1-2-3)", "การตัดสินกีฬา", "อ.สุรชัย  แซ่ด่าน", null, null], [null, "พล 043193", "การตัดสินกีฬาวอลเลย์บอล", "เลือกเรียน 1 รายวิชา", null, "ผศ.กู้เกียรติ บุญมี", null, null], [null, "พล 043190", "การตัดสินกีฬาฟุตซอล", "1 รายวิชาไม่เกิน 20 คน", null, "รศ.ดร.ก้องเกียรติ  เชยชม", null, null], [null, "พล 043189", "การตัดสินกีฬาบาสเกตบอล", null, null, "ผศ.นฤมล  หวานดี", null, "*"], [null, "พล 033471", "การตัดสินกีฬาว่ายน้ำ", null, null, "อ.นฤเบศภ์  ขวัญเพชร ", null, null], [null, "พล 033462", "การตัดสินกีฬามวยไทย", null, null, "อ. สุธน  เพ็ชรนิล", null, null], [null, "พล 043187", "การตัดสินกีฬาเซปักตะกร้อ", null, null, "อ.สมพงค์   แก้วเวหา", null, null], [9, "พล 034475", "กลวิธีการฝึกกีฬากรีฑา", "2(1-2-3)", "กลวิธีการฝึกกีฬา", "อ.สุรชัย  แซ่ด่าน", null, null], [null, "พล 044204", "กลวิธีการฝึกกีฬาวอลเลย์บอล", "เลือกเรียน 1 รายวิชา", null, "อ.นฤณัฐ  ไชยเจริญ", null, null], [null, "พล 044201", "กลวิธีการฝึกกีฬาฟุตซอล", "1 รายวิชาไม่เกิน 20 คน", null, "รศ.ดร.ก้องเกียรติ  เชยชม", null, null], [null, "พล 044200", "กลวิธีการฝึกกีฬาบาสเกตบอล", null, null, "ผศ.นฤมล  หวานดี", null, null], [null, "พล 034495", "กลวิธีการฝึกกีฬาว่ายน้ำ", null, null, "อ.นฤเบศภ์  ขวัญเพชร ", null, null], [null, "พล 044198", "กลวิธีการฝึกกีฬาเซปักตะกร้อ", null, null, "อ.สมพงค์   แก้วเวหา", null, null], ["รวม 9 รายวิชา 28 คาบ", null, null, null, null, null, null, null]]}, {"name": "ชั้นปีที่4", "rows": [["คณะศึกษาศาสตร์ มหาวิทยาลัยการกีฬาแห่งชาติ วิทยาเขตกระบี่   ชั้นปีที่ 4 ", null, null, null, null, null], ["ที่", "รหัสวิชา", "ชื่อรายวิชา", "หน่วยกิต", "กลุ่มวิชา", "อาจารย์ผู้สอน"], [1, "กศ 021037", "ปฏิบัติการสอนในสถานศึกษา 4", "6(360)", "วิชาชีพครู", "อ.สุมน  เกลาฉีด"], [null, null, null, null, null, "อ.สุขสวัสดิ์  แย้มศรี "], ["รวม 1 รายวิชา", null, null, null, null, null], [null, null, null, null, null, null]]}]};
@@ -1415,13 +1798,95 @@ window.__startApp = function () {
   };
 
   // ---------- 1) นำเข้า ----------
-  $("#file").onchange = (e) => loadFile(e.target.files[0]);
+  $("#file").onchange = (e) => loadFiles([...e.target.files]);
   const drop = $("#drop");
   ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
   ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
-  drop.addEventListener("drop", e => loadFile(e.dataTransfer.files[0]));
+  drop.addEventListener("drop", e => loadFiles([...e.dataTransfer.files]));
+
+  // ---------- นำเข้าแบบหลายไฟล์ + จับคู่คอลัมน์ ----------
+  async function loadFiles(files) {
+    files = files.filter(Boolean);
+    if (!files.length) return;
+    const csv = files.some(f => /\.csv$/i.test(f.name));
+    if (files.length === 1 && !csv) return loadFile(files[0]);
+    if (files.some(f => /\.json$/i.test(f.name))) return toast("ไฟล์ JSON ให้นำเข้าทีละไฟล์", "err");
+    try {
+      const tables = [];
+      for (const f of files) {
+        if (/\.csv$/i.test(f.name)) tables.push({ name: f.name, rows: TT.Import.parseCSV(await f.text()) });
+        else {
+          if (typeof XLSX === "undefined") return toast("โหลดไลบรารีอ่าน Excel ไม่ได้ ตรวจอินเทอร์เน็ต", "err");
+          const wb = XLSX.read(await f.arrayBuffer());
+          wb.SheetNames.forEach(n => tables.push({ name: f.name + " › " + n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null }) }));
+        }
+      }
+      $("#fileName").textContent = `${files.length} ไฟล์ (${tables.length} ตาราง): ${files.map(f => f.name).join(", ")}`;
+      openMapper(tables);
+    } catch (err) { toast("อ่านไฟล์ไม่ได้: " + err.message, "err"); }
+  }
+  function openMapper(tables) {
+    const IM = TT.Import;
+    let mem = null;
+    try { mem = JSON.parse(localStorage.getItem("tt_colmap") || "null"); } catch (e) { /* ignore */ }
+    S.map = { P: IM.prepare(tables) };
+    S.map.m = IM.guessMapping(S.map.P, mem);
+    $("#preview").hidden = true;
+    $("#mapBox").hidden = false;
+    renderMapper();
+    $("#mapBox").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function renderMapper() {
+    const IM = TT.Import, { P, m } = S.map;
+    $("#mapGrid").innerHTML = Object.entries(IM.SCHEMA).map(([k, def]) => {
+      const cur = m[k], src = cur.source >= 0 ? P[cur.source] : null;
+      const opts = `<option value="-1">— ไม่มี —</option>` + P.map((t, i) => `<option value="${i}" ${i === cur.source ? "selected" : ""}>${esc(t.name)}</option>`).join("");
+      const fields = src ? Object.entries(def.fields).map(([f, fd]) => `<label>${esc(fd.label)}${fd.req ? " *" : ""}
+          <select data-k="${k}" data-f="${f}"><option value="">—</option>${src.headers.map((h, i) => `<option value="${i}" ${cur.cols[f] === i ? "selected" : ""}>${esc(h)}</option>`).join("")}</select></label>`).join("") : "";
+      const sample = src ? `<small class="muted">ตัวอย่าง: ${esc(src.headers.join(" | "))} → ${esc((src.rows[0] || []).join(" | "))} (${src.rows.length} แถว)</small>` : "";
+      return `<div class="mapcard ${src ? "" : "empty"}"><b>${esc(def.label)}</b>${cur.byContent ? ' <span class="tag">ดูจากเนื้อหา</span>' : ""}
+        <label>มาจากไฟล์ <select data-src="${k}">${opts}</select></label>${fields}${sample}</div>`;
+    }).join("");
+    $("#mapGrid").querySelectorAll("select[data-src]").forEach(s => s.onchange = () => {
+      const i = +s.value, k = s.dataset.src;
+      m[k] = { source: i, cols: i >= 0 ? IM.mapColumns(P[i], k) : {} };
+      renderMapper();
+    });
+    $("#mapGrid").querySelectorAll("select[data-f]").forEach(s => s.onchange = () => {
+      const c = m[s.dataset.k].cols;
+      if (s.value === "") delete c[s.dataset.f]; else c[s.dataset.f] = +s.value;
+      renderMapIssues();
+    });
+    renderMapIssues();
+  }
+  function renderMapIssues() {
+    const iss = TT.Import.checkMapping(S.map.P, S.map.m);
+    $("#mapIssues").innerHTML = iss.length ? iss.map(i => `<li class="${i.level}">⛔ ${esc(i.msg)}<br><small>วิธีแก้: ${esc(i.fix)}</small></li>`).join("")
+      : `<li class="ok">✅ จับคู่ครบ พร้อมสร้างชุดข้อมูล</li>`;
+    $("#mapApply").disabled = iss.length > 0;
+  }
+  $("#mapApply").onclick = () => {
+    const IM = TT.Import, { P, m } = S.map;
+    const list = (s) => s.split(",").map(x => x.trim()).filter(Boolean);
+    const base = JSON.parse(JSON.stringify(S.cfgBase || S.cfg));
+    base.combinePrefixes = list($("#mapCombine").value);
+    base.fixedRooms = list($("#mapFixed").value).map(x => { const [kw, room] = x.split("="); return { kw: (kw || "").trim(), room: (room || "").trim() }; }).filter(x => x.kw && x.room);
+    base.managerRoles = list($("#mapMgr").value);
+    const ds = IM.buildDataset(P, m, base);
+    try { localStorage.setItem("tt_colmap", JSON.stringify(IM.rememberable(P, m))); } catch (e) { /* ignore */ }
+    S.cfgBase = S.cfgBase || S.cfg;
+    S.cfg = ds.cfg; S.scale = 1;
+    S.sheets = { dataset: ds.data };
+    S.draft = ds.data;
+    $("#cfg").value = JSON.stringify(S.cfg, null, 2);
+    $("#mapBox").hidden = true;
+    parseDraft(true);
+    toast(`สร้างชุดข้อมูลแล้ว: ${ds.data.sections.length} ตอนเรียน ${ds.data.groups.length} กลุ่ม — ตรวจข้อมูลด้านล่าง`, "ok");
+  };
+
   async function loadFile(f) {
     if (!f) return;
+    $("#mapBox").hidden = true;
     if (/\.json$/i.test(f.name)) {
       try {
         const ds = JSON.parse(await f.text());
@@ -1439,6 +1904,8 @@ window.__startApp = function () {
     if (typeof XLSX === "undefined") { toast("โหลดไลบรารีอ่าน Excel ไม่ได้ ตรวจอินเทอร์เน็ต", "err"); return; }
     try {
       const wb = XLSX.read(await f.arrayBuffer());
+      const tables = wb.SheetNames.map(n => ({ name: f.name + " › " + n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null }) }));
+      if (TT.Import.looksRelational(tables)) { $("#fileName").textContent = `${f.name} — ${wb.SheetNames.length} ชีต (ชุดตารางหลายตาราง)`; return openMapper(tables); }
       S.sheets = wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null, blankrows: true }) }));
       $("#fileName").textContent = `${f.name} — ${wb.SheetNames.length} ชีต (${wb.SheetNames.join(", ")})`;
       parseDraft();

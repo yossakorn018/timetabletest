@@ -72,12 +72,12 @@
 </nav>
 <main>
 <section class="tab" id="import">
-  <h2>นำเข้าไฟล์รายวิชา (Excel)</h2>
-  <p class="muted">รองรับ 2 รูปแบบ: <b>Excel</b> (.xlsx/.xls) และ <b>ชุดข้อมูล JSON</b> ที่ส่งออกจากระบบ · Excel แยกชีตตามชั้นปี คอลัมน์: ที่ | รหัสวิชา | ชื่อรายวิชา | หน่วยกิต | กลุ่มวิชา | อาจารย์ผู้สอน | - | หมายเหตุ (* = ผู้บริหาร)</p>
+  <h2>นำเข้าข้อมูล (Excel / CSV / JSON)</h2>
+  <p class="muted">รองรับ 3 รูปแบบ: <b>ชุดตารางหลายไฟล์</b> (CSV หลายไฟล์ หรือ Excel หลายชีต: ห้อง ครู วิชา กลุ่ม เวลา ใครสอนอะไร การลงทะเบียน — ระบบเดาว่าไฟล์/คอลัมน์ไหนคืออะไร แล้วให้ตรวจก่อน), <b>Excel รายวิชาแบบมหาวิทยาลัย</b> และ <b>ชุดข้อมูล JSON</b> ที่ส่งออกจากระบบ · Excel รายวิชาแยกชีตตามชั้นปี คอลัมน์: ที่ | รหัสวิชา | ชื่อรายวิชา | หน่วยกิต | กลุ่มวิชา | อาจารย์ผู้สอน | - | หมายเหตุ (* = ผู้บริหาร)</p>
   <div class="drop" id="drop">
     <div class="ico">📂</div>
-    <div><b>ลากไฟล์ Excel มาวางที่นี่</b><br><span id="fileName" class="muted">หรือกดปุ่มเพื่อเลือกไฟล์ (.xlsx)</span></div>
-    <label class="filebtn">เลือกไฟล์ <input type="file" id="file" accept=".xlsx,.xls,.json"></label>
+    <div><b>ลากไฟล์มาวางที่นี่ (เลือกได้หลายไฟล์)</b><br><span id="fileName" class="muted">หรือกดปุ่มเพื่อเลือกไฟล์ (.xlsx / .csv / .json)</span></div>
+    <label class="filebtn">เลือกไฟล์ <input type="file" id="file" accept=".xlsx,.xls,.csv,.json" multiple></label>
     <button id="tplBtn" class="ghost">⬇ ไฟล์แม่แบบ</button>
   </div>
   <div class="samples"><b>หรือลองชุดข้อมูลตัวอย่าง:</b>
@@ -93,6 +93,18 @@
     <textarea id="cfg" spellcheck="false"></textarea>
     <button id="cfgApply">บันทึกการตั้งค่า</button> <button id="cfgReset" class="ghost">คืนค่าเริ่มต้น</button>
   </details>
+  <div id="mapBox" class="panel" hidden>
+    <h3>🔗 จับคู่ไฟล์และคอลัมน์</h3>
+    <p class="muted">ระบบเดาให้แล้วจากชื่อไฟล์ หัวคอลัมน์ และเนื้อหาข้อมูล ตรวจให้ถูกแล้วกด "ใช้การจับคู่นี้" (ระบบจำการจับคู่ไว้ใช้ครั้งหน้า)</p>
+    <div id="mapGrid" class="mapgrid"></div>
+    <details><summary>เงื่อนไขพิเศษของชุดข้อมูลนี้ (ถ้ามี)</summary>
+      <div class="row"><label>วิชาที่เรียนรวม 2 กลุ่ม (รหัสขึ้นต้นด้วย คั่นด้วย ,) <input id="mapCombine" placeholder="เช่น 20000-1, 30000-1" size="28"></label></div>
+      <div class="row"><label>ห้องบังคับตามชื่อวิชา (คำ=ห้อง คั่นด้วย ,) <input id="mapFixed" placeholder="เช่น IOT=R6201" size="28"></label></div>
+      <div class="row"><label>คำในตำแหน่งที่นับเป็นผู้บริหาร <input id="mapMgr" value="manager, ผู้บริหาร, หัวหน้า" size="28"></label></div>
+    </details>
+    <ul class="issues" id="mapIssues"></ul>
+    <button id="mapApply" class="primary">✓ ใช้การจับคู่นี้</button>
+  </div>
   <div id="preview" hidden>
     <h3>สรุปข้อมูล</h3>
     <div class="cards" id="sumCards"></div>

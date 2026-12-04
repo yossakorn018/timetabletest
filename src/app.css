@@ -343,3 +343,11 @@ a.manual:hover { background: rgba(255,255,255,.28); }
   .legend { margin: 6px 0 0; font-size: 11px; }
   .print-foot { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
 }
+
+/* ---------- จับคู่คอลัมน์ ---------- */
+.mapgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 10px 0; }
+.mapcard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
+.mapcard.empty { background: #fafbfd; border-style: dashed; }
+.mapcard label { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.mapcard select { max-width: 60%; padding: 4px 6px; }
+.mapcard small { font-size: 11.5px; word-break: break-all; }

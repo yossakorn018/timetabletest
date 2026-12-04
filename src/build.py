@@ -7,7 +7,7 @@ import json, pathlib, sys
 d = pathlib.Path(__file__).parent
 html = (d / "body.html").read_text(encoding="utf-8")
 html = html.replace("/*CSS*/", (d / "app.css").read_text(encoding="utf-8"))
-html = html.replace("/*ENGINE*/", (d / "engine.js").read_text(encoding="utf-8"))
+html = html.replace("/*ENGINE*/", (d / "engine.js").read_text(encoding="utf-8") + "\n" + (d / "importer.js").read_text(encoding="utf-8"))
 (d / "dist").mkdir(exist_ok=True)
 sample_js = ""
 sp = d / "sample.json"
