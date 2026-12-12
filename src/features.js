@@ -196,7 +196,7 @@
     if (!S.isAdmin || !S.isAdmin()) return;   // เฉพาะผู้ดูแลเท่านั้นที่บันทึกตารางกลางได้
     const sv = { fp: S.fingerprint(), seed: S.current.seed, moves: movesOf(), at: new Date().toLocaleString("th-TH") };
     // เก็บข้อมูลที่นำเข้าไว้ด้วย เพื่อให้รีเฟรชหน้าแล้วกู้ตารางกลับมาได้โดยไม่ต้องนำเข้าไฟล์ใหม่
-    const full = Object.assign({}, sv, { sheets: S.sheets, scale: S.scale || 1, cfg: S.cfg, data: S.data, fileName: $("#fileName").textContent });
+    const full = Object.assign({}, sv, { rows: S.current.edited ? S.current.rows : undefined, sheets: S.sheets, scale: S.scale || 1, cfg: S.cfg, data: S.data, fileName: $("#fileName").textContent });
     try { localStorage.setItem("tt_sched", JSON.stringify(full)); }
     catch (e) { try { localStorage.setItem("tt_sched", JSON.stringify(sv)); } catch (e2) { /* ignore */ } }
   };
@@ -209,6 +209,7 @@
     r.moves = []; r.undo = [];
     let bad = 0;
     (sv.moves || []).forEach(([key, start, len, delta]) => { if (!applyMove({ key, start, len }, start + delta, true)) bad++; });
+    if (Array.isArray(sv.rows) && sv.rows.length) { r.rows = sv.rows; r.edited = true; }   // ตารางที่ปรับเฉพาะจุดไว้
     r.undo = [];   // ประวัติย้อนกลับเริ่มใหม่หลังกู้คืน
     r.v = TT.validate(S.data, S.cfg, r.rows);
     r.ms = 0; r.rounds = 1; r.seed0 = sv.seed; r.at = sv.at + " (กู้คืน)"; r.restored = true;

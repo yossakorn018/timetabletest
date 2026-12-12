@@ -39,6 +39,8 @@
     const top = Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 4);
     const dayLoad = S.current.rows.filter(r => groups.some(g => r.groups.includes(g)) && Math.floor(r.slot / P) === Math.floor(d.start / P)).length;
     const admin = S.isAdmin && S.isAdmin();
+    const owner = !admin && S.user && S.user.role === "teacher" && rows.some(r => r.teachers.includes(S.user.ref));
+    const pending = S.reqs.find(q => q.type === "move" && q.key === d.key && q.start === d.start);
     pop.innerHTML = `
       <button class="x" aria-label="ปิด">✕</button>
       <div class="pk k-${esc(r0.kind)}"></div>
@@ -54,10 +56,22 @@
       </ul>
       <p class="muted small">จาก ${total} ช่องอื่น มีช่องที่ย้ายไปได้ <b>${alts.length}</b> ช่อง${top.length ? " · ช่องที่เหลือติดเพราะ:" : ""}</p>
       ${top.length ? `<div class="bars">${top.map(([k, n]) => `<div><span>${esc(k)}</span><i style="width:${Math.round(n / total * 100)}%"></i><b>${n}</b></div>`).join("")}</div>` : ""}
-      ${alts.length ? `<h5>${admin ? "ย้ายไปช่องอื่นได้ (กดเพื่อย้าย)" : "ช่องอื่นที่ว่างพร้อมกัน"}</h5>
-        <div class="chips">${alts.slice(0, 8).map(s => `<button type="button" class="chip" data-to="${s}" ${admin ? "" : "disabled"}>${esc(slotName(s))}</button>`).join("")}${alts.length > 8 ? `<span class="muted small">และอีก ${alts.length - 8} ช่อง</span>` : ""}</div>` : ""}`;
+      ${pending ? `<p class="pendingNote">⏳ มีคำขอย้ายไป ${esc(slotName(pending.to))} รอผู้ดูแลอนุมัติ</p>` : alts.length ? `<h5>${admin ? "ย้ายไปช่องอื่นได้ (กดเพื่อย้าย)" : owner ? "ขอย้ายไปช่องที่ทุกคนว่าง (ส่งให้ผู้ดูแลอนุมัติ)" : "ช่องอื่นที่ว่างพร้อมกัน"}</h5>
+        <div class="chips">${alts.slice(0, 8).map(s => `<button type="button" class="chip" data-to="${s}" ${admin || owner ? "" : "disabled"}>${esc(slotName(s))}</button>`).join("")}${alts.length > 8 ? `<span class="muted small">และอีก ${alts.length - 8} ช่อง</span>` : ""}</div>
+        ${owner ? `<div class="row mvreq" hidden><input id="mvNote" placeholder="เหตุผล เช่น ติดประชุมภายนอก" style="flex:1"><button type="button" id="mvSend" class="primary small">ส่งคำขอ</button></div>` : ""}` : ""}`;
     pop.querySelector(".x").onclick = closePop;
     pop.querySelectorAll(".chip[data-to]").forEach(b => b.onclick = () => {
+      if (owner) {   // อาจารย์: เลือกช่อง แล้วกรอกเหตุผลก่อนส่งคำขอ
+        pop.querySelectorAll(".chip").forEach(c => c.classList.toggle("sel", c === b));
+        const f = pop.querySelector(".mvreq"); f.hidden = false; $("#mvNote").focus();
+        $("#mvSend").onclick = () => {
+          S.reqs.push({ id: Date.now(), type: "move", u: S.user.u, name: S.user.name, ref: S.user.ref, key: d.key, start: d.start, len: d.len, to: +b.dataset.to,
+            label: blockText({ row: r0 }), note: $("#mvNote").value.trim(), at: new Date().toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) });
+          try { localStorage.setItem("tt_requests", JSON.stringify(S.reqs)); } catch (e) { /* ignore */ }
+          closePop(); toast("ส่งคำขอย้ายคาบถึงผู้ดูแลแล้ว รออนุมัติ", "ok"); S.renderHome();
+        };
+        return;
+      }
       if (S.applyMove(d, +b.dataset.to)) { closePop(); renderView(); toast("ย้ายแล้ว ตรวจเงื่อนไขใหม่ผ่าน · กด ↶ ย้อนกลับได้", "ok"); }
     });
     pop.hidden = false;
@@ -252,7 +266,7 @@
     const all = S.data.teachers.map(t => new Set(S.current.rows.filter(r => r.teachers.includes(t.id)).map(r => r.slot)).size).filter(Boolean);
     const avg = all.length ? (all.reduce((a, b) => a + b, 0) / all.length) : 0;
     const total = perDay.reduce((a, b) => a + b, 0);
-    const myReqs = S.reqs.filter(r => r.type === "unavail" && r.u === S.user.u);
+    const myReqs = S.reqs.filter(r => (r.type === "unavail" || r.type === "move") && r.u === S.user.u);
     el.hidden = false;
     el.innerHTML = `
       <div class="hello"><div><h3>สวัสดี ${esc(S.user.name)} 👋</h3>
@@ -277,7 +291,7 @@
           <label>ถึง <select id="uaP2">${Array.from({ length: P }, (_, i) => `<option value="${i + 1}" ${i === P - 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label></div>
           <div class="row"><label style="flex:1">เหตุผล <input id="uaNote" placeholder="เช่น ไปราชการ / ประชุมภายนอก" style="flex:1"></label>
           <button type="submit" class="primary small">ส่งคำขอ</button><button type="button" id="uaCancel" class="ghost small">ยกเลิก</button></div></form>
-        ${myReqs.length ? `<div class="myreq">${myReqs.map(r => `<span>⏳ ${esc(S.cfg.days[r.day])} คาบ ${r.p1}${r.p2 > r.p1 ? "-" + r.p2 : ""} · รออนุมัติ</span>`).join("")}</div>` : ""}` : ""}`;
+        ${myReqs.length ? `<div class="myreq">${myReqs.map(r => r.type === "move" ? `<span>⏳ ขอย้าย ${esc(r.label)} → ${esc(slotName(r.to))} · รออนุมัติ</span>` : `<span>⏳ ไม่สะดวก ${esc(S.cfg.days[r.day])} คาบ ${r.p1}${r.p2 > r.p1 ? "-" + r.p2 : ""} · รออนุมัติ</span>`).join("")}</div>` : ""}` : ""}`;
     el.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { homeDay = +b.dataset.day; S.renderHome(); });
     $("#bigBtn").onclick = () => { const v = !document.body.classList.contains("big"); document.body.classList.toggle("big", v); try { localStorage.setItem("ux_big", v ? "1" : "0"); } catch (e) { /* ignore */ } S.renderHome(); };
     $("#icsBtn").onclick = () => exportICS(rows, isT);
@@ -317,3 +331,247 @@
     download(`ตาราง_${S.user.u}.ics`, new Blob([L.join("\r\n")], { type: "text/calendar" }));
     toast("ดาวน์โหลดไฟล์ปฏิทินแล้ว เปิดไฟล์เพื่อเพิ่มลงปฏิทินในมือถือ", "ok");
   }
+
+  // ================= เหตุการณ์ระหว่างภาคเรียน (ผู้ดูแล) =================
+  // เช่น อาจารย์ได้เลื่อนเป็นผู้บริหาร / ลาไปราชการ / เปลี่ยนผู้สอนแทน
+  // ระบบวิเคราะห์ผลกระทบ แล้ว "ซ่อมเฉพาะจุด" โดยย้ายให้น้อยที่สุด ไม่จัดใหม่ทั้งตาราง
+  // แล้วบันทึกประวัติ + แจ้งเตือนอาจารย์/นักศึกษาที่เกี่ยวข้องในหน้าของฉัน
+  const loadChanges = () => { try { return JSON.parse(localStorage.getItem("tt_changes") || "[]"); } catch (e) { return []; } };
+  const saveChanges = (c) => { try { localStorage.setItem("tt_changes", JSON.stringify(c.slice(-60))); } catch (e) { /* ignore */ } };
+
+  // ค่าที่แก้ระหว่างภาค เก็บใน cfg เพื่อให้คงอยู่หลังรีเฟรช/นำเข้าซ้ำ
+  S.applyOverrides = function (data) {
+    const ro = S.cfg.roleOverride || {}, subs = S.cfg.teacherSubs || {};
+    data.teachers.forEach(t => { if (ro[t.id]) t.role = ro[t.id]; });
+    data.sections.forEach(s => { if (subs[s.id]) s.teachers = subs[s.id].slice(); });
+  };
+  const saveCfg = () => { try { localStorage.setItem("tt_cfg", JSON.stringify(S.cfg)); } catch (e) { /* ignore */ } if ($("#cfg")) $("#cfg").value = JSON.stringify(S.cfg, null, 2); };
+
+  // แบ่งแถวของตารางเป็นบล็อก (วิชาเดียวกัน คาบติดกัน)
+  function blocksWhere(pred) {
+    const P = S.cfg.periods, seen = new Set(), out = [];
+    S.current.rows.forEach(r => {
+      if (!pred(r)) return;
+      const key = r.set || r.section;
+      const all = S.current.rows.filter(x => (x.set || x.section) === key && Math.floor(x.slot / P) === Math.floor(r.slot / P)).map(x => x.slot);
+      let st = r.slot; while (all.includes(st - 1)) st--;
+      let en = r.slot; while (all.includes(en + 1)) en++;
+      const id = key + "@" + st;
+      if (!seen.has(id)) { seen.add(id); out.push({ key, start: st, len: en - st + 1, row: r }); }
+    });
+    return out;
+  }
+  // ซ่อมเฉพาะจุด: ย้ายแต่ละบล็อกไปช่องที่ไม่ชน เลือกวันเดิมก่อน แล้ววันที่กลุ่มเรียนน้อยที่สุด
+  function minimalRepair(blocks) {
+    const P = S.cfg.periods, moved = [], stuck = [];
+    for (const d of blocks) {
+      const groups = d.row.groups, day0 = Math.floor(d.start / P);
+      const load = (day) => S.current.rows.filter(r => r.groups.some(g => groups.includes(g)) && Math.floor(r.slot / P) === day).length;
+      const cands = [];
+      for (let s = 0; s < S.cfg.days.length * P; s++) if (s !== d.start && S.checkMove(d, s).ok) cands.push(s);
+      if (!cands.length) { const ch = chainMove(d); if (ch) moved.push(...ch); else stuck.push(d); continue; }
+      cands.sort((a, b) => (Math.floor(a / P) !== day0) - (Math.floor(b / P) !== day0) || load(Math.floor(a / P)) - load(Math.floor(b / P)) || a - b);
+      if (S.applyMove(d, cands[0], true)) moved.push({ d, to: cands[0] });
+      else stuck.push(d);
+    }
+    return { moved, stuck };
+  }
+  S.logChange = (title, items) => { const ch = loadChanges(); ch.push({ id: Date.now(), at: new Date().toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }), title, items }); saveChanges(ch); };
+  // ย้อนการย้ายล่าสุด (ใช้ตอนลองย้ายแบบลูกโซ่แล้วไม่สำเร็จ)
+  function revertLast() {
+    const last = (S.current.undo || []).pop(); if (!last) return;
+    const P = S.cfg.periods;
+    last.forEach(([r, slot]) => { r.slot = slot; r.day = S.cfg.days[Math.floor(slot / P)]; r.period = slot % P + 1; });
+    (S.current.moves || []).pop();
+  }
+  // หาช่อง s ที่ติดอยู่แค่ "วิชาเดียว" → ย้ายวิชานั้นไปที่อื่นก่อน แล้ววางบล็อกที่ติดลงช่อง s
+  function chainMove(d) {
+    const P = S.cfg.periods, tm = TT.timeModel(S.data, S.cfg);
+    const mine = S.current.rows.filter(r => (r.set || r.section) === d.key && r.slot >= d.start && r.slot < d.start + d.len);
+    for (let s = 0; s < S.cfg.days.length * P; s++) {
+      if (s === d.start || Math.floor(s / P) !== Math.floor((s + d.len - 1) / P)) continue;
+      const slots = Array.from({ length: d.len }, (_, i) => s + i);
+      if (slots.some(x => tm.locked[x] !== undefined || mine.some(r => r.teachers.some(t => tm.unav[t] && tm.unav[t].has(x))))) continue;
+      const blockers = new Map();
+      S.current.rows.forEach(o => {
+        if (mine.includes(o) || !slots.includes(o.slot)) return;
+        const hit = mine.some(r => r.groups.some(g => o.groups.includes(g)) || r.teachers.some(t => o.teachers.includes(t)) || r.rooms.some(x => o.rooms.includes(x)));
+        if (hit) blockers.set((o.set || o.section) + "@" + o.slot, o);
+      });
+      const keys = new Set([...blockers.values()].map(o => o.set || o.section));
+      if (keys.size !== 1) continue;
+      const bk = [...keys][0];
+      const b = blocksWhere(r => (r.set || r.section) === bk && slots.includes(r.slot))[0];
+      if (!b) continue;
+      for (let t = 0; t < S.cfg.days.length * P; t++) {
+        if (t === b.start || !S.checkMove(b, t).ok) continue;
+        S.applyMove(b, t, true);
+        if (S.checkMove(d, s).ok && S.applyMove(d, s, true)) return [{ d: b, to: t }, { d, to: s }];
+        revertLast();
+      }
+    }
+    return null;
+  }
+  // จัดใหม่ทั้งตารางด้วยหลาย seed แล้วเลือกตารางที่ "ถูกต้องครบ" และ "ต่างจากตารางเดิมน้อยที่สุด"
+  // (ผู้ใช้ไม่ต้องจำตารางใหม่ทั้งหมด) — ค้นหาแบบมีเป้าหมาย 2 ชั้น: ถูกต้องก่อน แล้วรบกวนน้อยที่สุด
+  async function reoptimize(title) {
+    const btn = $("#reoptBtn"); btn.classList.add("loading"); btn.disabled = true;
+    await new Promise(r => setTimeout(r, 30));
+    const old = S.current.rows, key = (r) => r.section + "|" + r.groups.join(",") + "|" + r.slot;
+    const oldSet = new Set(old.map(key));
+    const prefer = {};   // ช่องเดิมของแต่ละตอนเรียน → engine พยายามวางที่เดิมก่อน
+    old.forEach(r => (prefer[r.section] = prefer[r.section] || []).push(r.slot));
+    let best = null; const N = 30, t0 = performance.now();
+    for (let i = 0; i < N; i++) {
+      const r = TT.solveOnce(S.data, S.cfg, (S.current.seed || 1) + 1000 + i, { prefer, improve: false });
+      if (r.unplacedHours) continue;
+      const v = TT.validate(S.data, S.cfg, r.rows);
+      if (v.passed !== v.total) continue;
+      const diff = r.rows.filter(x => !oldSet.has(key(x))).length;
+      if (!best || diff < best.diff) best = { r, v, diff };
+      if (i % 10 === 9) await new Promise(res => setTimeout(res, 0));
+    }
+    btn.classList.remove("loading"); btn.disabled = false;
+    if (!best) return toast("ลองแล้ว " + N + " แบบยังจัดให้ครบไม่ได้ ตรวจข้อมูลหรือผ่อนเงื่อนไข", "err");
+    const changed = best.r.rows.filter(x => !oldSet.has(key(x)));
+    const teachers = [...new Set(changed.flatMap(x => x.teachers))], groups = [...new Set(changed.flatMap(x => x.groups))];
+    best.r.v = best.v; best.r.edited = true; best.r.moves = []; best.r.undo = []; best.r.ms = performance.now() - t0; best.r.rounds = N;
+    S.current = best.r;
+    S.persist(); renderView(); renderValidation();
+    S.logChange(title + " (AI จัดใหม่แบบเปลี่ยนน้อยที่สุด)", [{ text: `ตารางถูกปรับ ${changed.length} คาบจากทั้งหมด ${old.length} คาบ — เปิดดูตารางล่าสุด`, teachers, groups }]);
+    $("#chgResult").innerHTML = `<div class="res ok"><b>🤖 AI จัดใหม่แบบเปลี่ยนน้อยที่สุด</b>
+      <p>ลอง ${N} แบบใน ${(best.r.ms / 1000).toFixed(1)} วินาที เลือกแบบที่ผ่าน <b>${best.v.passed}/${best.v.total}</b> เงื่อนไข และต่างจากเดิมน้อยที่สุด:
+      เปลี่ยน <b>${changed.length}</b> จาก ${old.length} คาบ (${Math.round(changed.length / old.length * 100)}%) · กระทบอาจารย์ ${teachers.length} คน กลุ่ม ${groups.length} กลุ่ม</p>
+      <p class="muted small">🔔 แจ้งเตือนทุกคนที่ตารางเปลี่ยนแล้ว</p></div>`;
+    toast(`จัดใหม่สำเร็จ เปลี่ยน ${changed.length} คาบ`, "ok");
+    if (S.celebrate) S.celebrate();
+  }
+  function blockText(d) { const r = d.row; return `${r.subject} ${r.name} (${r.groups.join(", ")})`; }
+  function finish(title, moved, stuck, extra) {
+    S.current.v = TT.validate(S.data, S.cfg, S.current.rows);
+    S.current.edited = true;
+    S.persist(); renderView(); renderValidation();
+    const ch = loadChanges();
+    const items = moved.map(m => ({ text: `${blockText(m.d)} ย้ายจาก ${slotName(m.d.start)} → ${slotName(m.to)}`, teachers: m.d.row.teachers, groups: m.d.row.groups }));
+    (extra || []).forEach(x => items.push(x));
+    ch.push({ id: Date.now(), at: new Date().toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }), title, items });
+    saveChanges(ch);
+    $("#chgResult").innerHTML = `<div class="res ${stuck.length ? "warn" : "ok"}"><b>${esc(title)}</b>
+      <p>${moved.length ? `ย้าย ${moved.length} บล็อก` : "ไม่ต้องย้ายวิชาใด"} · ตรวจผลใหม่ผ่าน <b>${S.current.v.passed}/${S.current.v.total}</b> เงื่อนไข · ส่วนอื่นของตารางไม่เปลี่ยน</p>
+      ${items.length ? `<ul>${items.map(i => `<li>${esc(i.text)}</li>`).join("")}</ul>` : ""}
+      ${stuck.length ? `<p class="err">⚠ ย้ายทีละวิชาไม่ได้ ${stuck.length} บล็อก: ${stuck.map(d => esc(blockText(d))).join(", ")} (ไม่มีช่องที่ทุกคนว่างพร้อมกัน)</p>
+        <button type="button" class="primary" id="reoptBtn">🤖 ให้ AI จัดใหม่แบบเปลี่ยนน้อยที่สุด</button>` : ""}
+      <p class="muted small">🔔 ระบบแจ้งเตือนอาจารย์และนักศึกษาที่เกี่ยวข้องในหน้าของเขาแล้ว · กด ↶ ย้อนกลับเพื่อยกเลิกทีละขั้น</p></div>`;
+    if ($("#reoptBtn")) $("#reoptBtn").onclick = () => reoptimize(title);
+    toast(stuck.length ? `ปรับแล้ว แต่ยังมี ${stuck.length} บล็อกที่หาช่องไม่ได้` : "ปรับตารางเฉพาะจุดเรียบร้อย", stuck.length ? "err" : "ok");
+    if (!stuck.length && S.current.v.passed === S.current.v.total && S.celebrate) S.celebrate();
+  }
+
+  function renderChangePanel() {
+    let el = $("#chgPanel");
+    if (!S.isAdmin || !S.isAdmin() || !S.current) { if (el) el.hidden = true; return; }
+    if (el) { el.hidden = false; return; }
+    el = document.createElement("details"); el.id = "chgPanel"; el.className = "noprint";
+    $("#gridTitle").before(el);
+    const tOpts = S.data.teachers.map(t => `<option value="${esc(t.id)}">${esc(t.name)}${t.role === "Manager" ? " (ผู้บริหาร)" : ""}</option>`).join("");
+    const secOpts = S.data.sections.map(s => `<option value="${esc(s.id)}">${esc(s.subject + " " + s.name + " · " + s.groups.join(","))}</option>`).join("");
+    el.innerHTML = `<summary>🔄 เหตุการณ์ระหว่างภาคเรียน — ปรับตารางเฉพาะจุด ไม่ต้องจัดใหม่ทั้งหมด</summary>
+      <div class="chgtabs" role="tablist"><button type="button" class="on" data-c="role">⬆ เลื่อนตำแหน่ง</button><button type="button" data-c="leave">🧳 ลา/ไปราชการ</button><button type="button" data-c="sub">🔁 เปลี่ยนผู้สอน</button></div>
+      <div class="chgbody" data-c="role"><p class="muted">เช่น อาจารย์ได้รับแต่งตั้งเป็นผู้อำนวยการ/ผู้บริหาร ต้องว่างช่วงประชุมฝ่ายบริหาร (${esc(S.cfg.managerBlock.map(b => b.day + " คาบ " + (b.periods || [b.period]).join(",")).join(" · "))})</p>
+        <div class="row"><label>ผู้สอน <select id="chT">${tOpts}</select></label><label>ตำแหน่งใหม่ <select id="chRole"><option value="Manager">ผู้บริหาร (ผู้อำนวยการ/รอง/หัวหน้า)</option><option value="Teacher">อาจารย์</option></select></label>
+        <button type="button" id="chRoleGo" class="primary">วิเคราะห์ผลกระทบ</button></div></div>
+      <div class="chgbody" data-c="leave" hidden><div class="row"><label>ผู้สอน <select id="lvT">${tOpts}</select></label>
+        <label>วัน <select id="lvDay">${S.cfg.days.map((d, i) => `<option value="${i}">${esc(d)}</option>`).join("")}</select></label>
+        <label>คาบ <select id="lvP1">${Array.from({ length: S.cfg.periods }, (_, i) => `<option>${i + 1}</option>`).join("")}</select></label>
+        <label>ถึง <select id="lvP2">${Array.from({ length: S.cfg.periods }, (_, i) => `<option ${i === S.cfg.periods - 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>
+        <input id="lvNote" placeholder="เหตุผล เช่น ไปราชการ"><button type="button" id="lvGo" class="primary">วิเคราะห์ผลกระทบ</button></div></div>
+      <div class="chgbody" data-c="sub" hidden><div class="row"><label>ตอนเรียน <select id="sbSec">${secOpts}</select></label>
+        <label>ผู้สอนใหม่ <select id="sbT">${tOpts}</select></label><button type="button" id="sbGo" class="primary">ตรวจว่าสอนได้ไหม</button></div></div>
+      <div id="chgImpact"></div><div id="chgResult"></div>
+      <details class="hist"><summary>ประวัติการเปลี่ยนแปลง</summary><div id="chgHist"></div></details>`;
+    el.querySelectorAll(".chgtabs button").forEach(b => b.onclick = () => {
+      el.querySelectorAll(".chgtabs button").forEach(x => x.classList.toggle("on", x === b));
+      el.querySelectorAll(".chgbody").forEach(x => x.hidden = x.dataset.c !== b.dataset.c);
+      $("#chgImpact").innerHTML = ""; $("#chgResult").innerHTML = "";
+    });
+    el.addEventListener("toggle", renderHist);
+    const impact = (title, slotsBad, tid, onApply, note) => {
+      const blocks = blocksWhere(r => r.teachers.includes(tid) && slotsBad.has(r.slot));
+      $("#chgResult").innerHTML = "";
+      $("#chgImpact").innerHTML = `<div class="imp"><b>${esc(title)}</b>
+        <p>${blocks.length ? `กระทบ <b>${blocks.length}</b> บล็อก ${blocks.reduce((a, d) => a + d.len, 0)} คาบ — ต้องย้าย:` : "✅ ไม่กระทบตารางปัจจุบันเลย บันทึกได้ทันที"}</p>
+        ${blocks.length ? `<ul>${blocks.map(d => `<li>${esc(blockText(d))} · ${esc(slotName(d.start))}${d.len > 1 ? " (" + d.len + " คาบ)" : ""}</li>`).join("")}</ul>` : ""}
+        ${note ? `<p class="muted small">${esc(note)}</p>` : ""}
+        <div class="row"><button type="button" class="primary" id="impGo">${blocks.length ? "✓ ปรับเฉพาะจุด (ย้ายน้อยที่สุด)" : "✓ บันทึก"}</button><button type="button" class="ghost" id="impNo">ยกเลิก</button></div></div>`;
+      $("#impNo").onclick = () => { $("#chgImpact").innerHTML = ""; };
+      $("#impGo").onclick = () => { onApply(); $("#chgImpact").innerHTML = ""; const res = minimalRepair(blocksWhere(r => r.teachers.includes(tid) && slotsBad.has(r.slot))); finish(title, res.moved, res.stuck); };
+    };
+    $("#chRoleGo").onclick = () => {
+      const tid = $("#chT").value, role = $("#chRole").value, t = S.data.teachers.find(x => x.id === tid);
+      if (t.role === role) return toast(`${t.name} เป็น${role === "Manager" ? "ผู้บริหาร" : "อาจารย์"}อยู่แล้ว`, "err");
+      // จำลองตำแหน่งใหม่ แล้วให้ engine บอกว่าช่องไหนผู้สอนคนนี้ "ไม่ว่าง"
+      const sim = Object.assign({}, S.data, { teachers: S.data.teachers.map(x => x.id === tid ? Object.assign({}, x, { role }) : x) });
+      const bad = new Set((TT.timeModel(sim, S.cfg).unav[tid]) || []);
+      impact(`${t.name} → ${role === "Manager" ? "ผู้บริหาร" : "อาจารย์"}`, bad, tid, () => {
+        S.cfg.roleOverride = Object.assign({}, S.cfg.roleOverride, { [tid]: role }); t.role = role; saveCfg();
+      }, role === "Manager" ? "หลังบันทึก ผู้สอนคนนี้จะถูกกันเวลาประชุมฝ่ายบริหารทุกครั้งที่จัดตารางใหม่" : "หลังบันทึก ผู้สอนคนนี้สอนช่วงประชุมได้ตามปกติ");
+    };
+    $("#lvGo").onclick = () => {
+      const tid = $("#lvT").value, d = +$("#lvDay").value, p1 = +$("#lvP1").value, p2 = Math.max(p1, +$("#lvP2").value), P = S.cfg.periods;
+      const bad = new Set(); for (let p = p1; p <= p2; p++) bad.add(d * P + p - 1);
+      const t = S.data.teachers.find(x => x.id === tid), note = $("#lvNote").value.trim() || "ลา/ไปราชการ";
+      impact(`${t.name} ${note} วัน${S.cfg.days[d]} คาบ ${p1}${p2 > p1 ? "-" + p2 : ""}`, bad, tid, () => {
+        S.cfg.extraUnavailable = S.cfg.extraUnavailable || [];
+        for (let p = p1; p <= p2; p++) S.cfg.extraUnavailable.push({ teacher_id: tid, day: S.cfg.days[d], period: p, reason: note });
+        saveCfg();
+      });
+    };
+    $("#sbGo").onclick = () => {
+      const sid = $("#sbSec").value, tid = $("#sbT").value, sec = S.data.sections.find(s => s.id === sid), t = S.data.teachers.find(x => x.id === tid);
+      const mine = S.current.rows.filter(r => r.section === sid);
+      if (sec.teachers.includes(tid)) return toast(`${t.name} สอนตอนนี้อยู่แล้ว`, "err");
+      const tm = TT.timeModel(S.data, S.cfg);
+      const clash = mine.filter(r => (tm.unav[tid] && tm.unav[tid].has(r.slot)) || S.current.rows.some(o => o !== r && o.slot === r.slot && o.teachers.includes(tid)));
+      const old = sec.teachers.map(tName).join(", ");
+      $("#chgResult").innerHTML = "";
+      $("#chgImpact").innerHTML = `<div class="imp"><b>เปลี่ยนผู้สอน ${esc(sec.subject + " " + sec.name)} จาก ${esc(old)} → ${esc(t.name)}</b>
+        <p>${clash.length ? `⚠ ${esc(t.name)} ไม่ว่าง ${clash.length} คาบ (${esc([...new Set(clash.map(r => slotName(r.slot)))].join(", "))}) — ระบบจะย้ายคาบเหล่านั้นไปช่องที่ทุกคนว่าง` : `✅ ${esc(t.name)} ว่างทุกคาบของวิชานี้ เปลี่ยนได้ทันทีโดยไม่ต้องย้ายเวลา`}</p>
+        <div class="row"><button type="button" class="primary" id="impGo">✓ เปลี่ยนผู้สอน</button><button type="button" class="ghost" id="impNo">ยกเลิก</button></div></div>`;
+      $("#impNo").onclick = () => { $("#chgImpact").innerHTML = ""; };
+      $("#impGo").onclick = () => {
+        const oldIds = sec.teachers.slice(), newT = [tid];
+        S.cfg.teacherSubs = Object.assign({}, S.cfg.teacherSubs, { [sid]: newT }); saveCfg();
+        sec.teachers = newT.slice();
+        mine.forEach(r => { r.teachers = newT.slice(); });
+        $("#chgImpact").innerHTML = "";
+        // คาบที่ผู้สอนใหม่ชน: ย้ายเฉพาะคาบนั้น
+        const tm2 = TT.timeModel(S.data, S.cfg);
+        const res = minimalRepair(blocksWhere(r => r.section === sid && ((tm2.unav[tid] && tm2.unav[tid].has(r.slot)) || S.current.rows.some(o => o !== r && o.slot === r.slot && o.teachers.includes(tid)))));
+        finish(`เปลี่ยนผู้สอน ${sec.subject} ${sec.name} → ${t.name}`, res.moved, res.stuck,
+          [{ text: `${sec.subject} ${sec.name} (${sec.groups.join(", ")}) เปลี่ยนผู้สอนจาก ${old} เป็น ${t.name}`, teachers: [tid, ...oldIds], groups: sec.groups }]);
+      };
+    };
+  }
+  function renderHist() {
+    const ch = loadChanges().slice().reverse();
+    $("#chgHist").innerHTML = ch.length ? ch.map(c => `<div class="hrow"><b>${esc(c.title)}</b> <small class="muted">${esc(c.at)}</small>${c.items.length ? `<ul>${c.items.map(i => `<li>${esc(i.text)}</li>`).join("")}</ul>` : ""}</div>`).join("") : `<p class="muted">ยังไม่มีการเปลี่ยนแปลง</p>`;
+  }
+
+  // แจ้งเตือนในหน้าของฉัน: เฉพาะการเปลี่ยนแปลงที่เกี่ยวกับผู้ใช้คนนี้ และยังไม่ได้กดรับทราบ
+  function myNotices() {
+    const me = S.user.ref, isT = S.user.role === "teacher";
+    let seen = 0; try { seen = +(localStorage.getItem("ux_seen_" + S.user.u) || 0); } catch (e) { /* ignore */ }
+    return { seen, list: loadChanges().filter(c => c.id > seen).map(c => ({ c, items: c.items.filter(i => isT ? (i.teachers || []).includes(me) : (i.groups || []).includes(me)) })).filter(x => x.items.length) };
+  }
+  const _home = S.renderHome;
+  S.renderHome = function () {
+    _home();
+    renderChangePanel();
+    const el = $("#myHome");
+    if (!el || el.hidden) return;
+    const { list } = myNotices();
+    if (!list.length) return;
+    el.insertAdjacentHTML("afterbegin", `<div class="notice"><b>🔔 ตารางของคุณมีการเปลี่ยนแปลง</b><ul>${list.map(x => x.items.map(i => `<li>${esc(i.text)} <small class="muted">· ${esc(x.c.at)}</small></li>`).join("")).join("")}</ul>
+      <button type="button" class="small" id="ackBtn">รับทราบ</button></div>`);
+    $("#ackBtn").onclick = () => { try { localStorage.setItem("ux_seen_" + S.user.u, String(Math.max(...list.map(x => x.c.id)))); } catch (e) { /* ignore */ } S.renderHome(); };
+  };

@@ -7,7 +7,7 @@
  */
 (function () {
   const CFG = window.CLOUD_CFG || {};
-  const KEYS = ["tt_users", "tt_sched", "tt_requests", "tt_cfg", "tt_demo_v1"];
+  const KEYS = ["tt_users", "tt_sched", "tt_requests", "tt_cfg", "tt_demo_v1", "tt_changes"];
   // แยกพื้นที่ข้อมูลของแต่ละหน้า: index.html (ไฟล์เปล่า) ใช้ "blank_" ส่วน index_with_data.html ใช้ชุดหลัก
   const NS = window.TT_NS || "";
   const nk = (k) => (NS && typeof k === "string" && k.startsWith("tt_")) ? NS + k : k;

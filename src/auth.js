@@ -212,7 +212,12 @@
     $("#reqPanel").hidden = !n;
     if (!n) return;
     $("#reqCount").textContent = n + " รายการ";
-    $("#reqList").innerHTML = S.reqs.map((r, i) => r.type === "unavail" ? `
+    $("#reqList").innerHTML = S.reqs.map((r, i) => r.type === "move" ? (() => {
+      const chk = S.current && S.checkMove ? S.checkMove({ key: r.key, start: r.start, len: r.len }, r.to) : { ok: false, reasons: ["ยังไม่มีตาราง"] };
+      return `<div class="req"><span class="ric">↔️</span><div class="rbody"><b>${esc(r.name)}</b> ขอย้าย ${esc(r.label)}
+        <br>${esc(S.cfg.days[Math.floor(r.start / S.cfg.periods)])} คาบ ${r.start % S.cfg.periods + 1} → <b>${esc(S.cfg.days[Math.floor(r.to / S.cfg.periods)])} คาบ ${r.to % S.cfg.periods + 1}</b>
+        <small>${esc(r.at)}${r.note ? " · " + esc(r.note) : ""} · ${chk.ok ? "✅ ตรวจแล้วไม่ชนใคร" : "⛔ ตอนนี้ย้ายไม่ได้: " + esc(chk.reasons.join(", "))}</small></div>
+        <button class="small primary" data-mvok="${i}" ${chk.ok ? "" : "disabled"}>อนุมัติ</button><button class="small ghost" data-dismiss="${i}">ปฏิเสธ</button></div>`; })() : r.type === "unavail" ? `
       <div class="req"><span class="ric">🙋</span><div class="rbody"><b>${esc(r.name)}</b> แจ้งสอนไม่ได้ วัน${esc(S.cfg.days[r.day] || "")} คาบ ${r.p1}${r.p2 > r.p1 ? "-" + r.p2 : ""}
         <small>${esc(r.at)}${r.note ? " · " + esc(r.note) : ""}${S.current ? " · ชนกับตารางปัจจุบัน " + S.current.rows.filter(x => x.teachers.includes(r.ref) && Math.floor(x.slot / S.cfg.periods) === r.day && x.period >= r.p1 && x.period <= r.p2).length + " คาบ" : ""}</small></div>
         <button class="small primary" data-unav="${i}">อนุมัติ</button><button class="small ghost" data-dismiss="${i}">ปฏิเสธ</button></div>` : r.type === "forgot" ? `
@@ -236,6 +241,15 @@
         setPassword(usr, pw);
         done(i, `ตั้งรหัสผ่านใหม่ให้ ${r.u} แล้ว — แจ้งรหัส "${pw}" ให้ผู้ใช้`);
       });
+    });
+    box.querySelectorAll("[data-mvok]").forEach(b => b.onclick = () => {
+      const i = +b.dataset.mvok, r = S.reqs[i], d = { key: r.key, start: r.start, len: r.len };
+      const row = S.current.rows.find(x => (x.set || x.section) === r.key && x.slot === r.start);
+      if (!S.applyMove(d, r.to, true)) return toast("ย้ายไม่ได้แล้ว ตารางเปลี่ยนไปตั้งแต่ส่งคำขอ", "err");
+      S.current.v = TT.validate(S.data, S.cfg, S.current.rows); S.current.edited = true; S.persist();
+      const blk = S.current.rows.filter(x => (x.set || x.section) === r.key && x.slot >= r.to && x.slot < r.to + r.len);
+      if (S.logChange && row) S.logChange(`อนุมัติคำขอย้ายคาบของ ${r.name}`, [{ text: `${r.label} ย้ายจาก ${S.cfg.days[Math.floor(r.start / S.cfg.periods)]} คาบ ${r.start % S.cfg.periods + 1} → ${S.cfg.days[Math.floor(r.to / S.cfg.periods)]} คาบ ${r.to % S.cfg.periods + 1}`, teachers: [...new Set(blk.flatMap(x => x.teachers).concat([r.ref]))], groups: [...new Set(blk.flatMap(x => x.groups))] }]);
+      done(i, `อนุมัติแล้ว ย้ายคาบให้ ${r.name} · ตรวจผล ${S.current.v.passed}/${S.current.v.total} เงื่อนไข · แจ้งเตือนผู้เกี่ยวข้องแล้ว`);
     });
     box.querySelectorAll("[data-unav]").forEach(b => b.onclick = () => {
       const i = +b.dataset.unav, r = S.reqs[i];

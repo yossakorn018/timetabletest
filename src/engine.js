@@ -452,7 +452,12 @@
           const pl = canPlace(st, cfg, task, d, p, L, rng);
           if (!pl) continue;
           if (opts.firstFit) { best = { pl, d, pen: 0 }; break; }
-          const pen = penalty(st, task, d, p, L, usedDays, rng, opts.jitter, cfg);
+          let pen = penalty(st, task, d, p, L, usedDays, rng, opts.jitter, cfg);
+          if (opts.prefer) {   // จัดใหม่แบบรบกวนน้อยที่สุด: ช่องที่ไม่ใช่ช่องเดิม มีโทษสูง
+            const keep = task.sections.reduce((a, sid) => a.concat(opts.prefer[sid.id || sid] || []), []);
+            let miss = 0; for (let k = 0; k < L; k++) if (!keep.includes(d * st.tm.P + p - 1 + k)) miss++;
+            pen += miss * 1000;
+          }
           if (!best || pen < best.pen) best = { pl, d, pen };
           if (best && opts.firstFit) break;
         }

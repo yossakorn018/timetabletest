@@ -221,7 +221,7 @@
   }
   $("#secSearch").oninput = renderSections;
   $("#saveData").onclick = () => {
-    S.data = S.draft; S.check = TT.inputCheck(S.data, S.cfg);
+    S.data = S.draft; if (S.applyOverrides) S.applyOverrides(S.data); S.check = TT.inputCheck(S.data, S.cfg);
     S.runs = []; S.current = null; S.baseline = null;
     renderIssues(S.check, "#issues2");
     $("#runBtn").disabled = false;
