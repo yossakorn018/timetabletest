@@ -61,12 +61,20 @@
     }
     S.user = usr;
     if (usr.demo && usr.role === "teacher" && S.data) { const t = S.data.teachers.find(x => x.id === usr.ref); if (t) { usr.name = t.name; saveUsers(); } }
-    try { sessionStorage.setItem("tt_session", usr.u); } catch (e) { /* ignore */ }
+    try { sessionStorage.setItem("tt_session", S.sessFor(usr)); } catch (e) { /* ignore */ }
     $("#lgPass").value = ""; $("#lgErr").textContent = ""; $("#lgPass").type = "password"; $("#paneLogin .eye").classList.remove("on");
     applyRole();
     toast(`ยินดีต้อนรับ ${usr.name}`, "ok");
   }
   $("#lgBtn").onclick = doLogin;
+  // session = ชื่อผู้ใช้ + ลายเซ็นจาก hash รหัสผ่าน: พิมพ์ชื่อผู้ใช้ลง sessionStorage เองไม่ได้แล้ว
+  // และเปลี่ยนรหัสผ่านเมื่อไหร่ session เก่าใช้ไม่ได้ทันที (ระบบที่ใช้จริงควรตรวจฝั่งเซิร์ฟเวอร์ด้วย)
+  S.sessFor = (usr) => usr.u + "|" + sha256("sess|" + usr.salt + "|" + usr.hash);
+  S.userFromSess = (v) => {
+    const i = String(v || "").lastIndexOf("|"); if (i < 0) return null;
+    const usr = S.users.find(x => x.u === v.slice(0, i));
+    return usr && usr.status !== "pending" && S.sessFor(usr) === v ? usr : null;
+  };
   // ล้างข้อมูลเก่าที่ค้างในเบราว์เซอร์เครื่องนี้ (ไม่ลบข้อมูลบนเซิร์ฟเวอร์)
   $("#localReset").onclick = (e) => {
     e.preventDefault();
@@ -369,7 +377,7 @@
         S.reqs.forEach(r => { if (r.u === old) r.u = nu; }); saveReqs();
         Object.assign(u, { u: nu, name, role, ref });
         if (pw) setPassword(u, pw);
-        if (self) { try { sessionStorage.setItem("tt_session", nu); } catch (e) { /* ignore */ } $("#userName").textContent = name; }
+        if (self) { try { sessionStorage.setItem("tt_session", S.sessFor(u)); } catch (e) { /* ignore */ } $("#userName").textContent = name; }
         editIdx = -1; saveUsers(); renderUsers();
         toast(`บันทึก ${nu} แล้ว${old !== nu ? ` (เปลี่ยนชื่อผู้ใช้จาก ${old})` : ""}${pw ? " · เปลี่ยนรหัสผ่านแล้ว" : ""}`, "ok");
       };

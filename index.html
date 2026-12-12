@@ -1850,6 +1850,7 @@ body.big table.grid td.cell small, body.big .dayline .blk small { font-size: 14p
       const size = x.groups.reduce((a, g) => a + gById[g].size, 0);
       const pool = x.rooms.length ? x.rooms : x.anyComputer ? cfg.computerRooms.map(r => r.id) : cfg.theoryRooms;
       const big = Math.max(0, ...pool.map(r => cfg.roomCap[r] || 999));
+      if (!pool.length) { W.push({ level: "error", msg: `${x.subject} ${x.name} [${x.groups.join(",")}]: ไม่มี${x.anyComputer ? "ห้องปฏิบัติ" : "ห้องทฤษฎี"}ในข้อมูลห้องเลย`, fix: "ตรวจไฟล์ห้องว่าครบไหม และคอลัมน์ประเภทห้องเขียนว่า ทฤษฎี/ปฏิบัติ ถูกต้องไหม" }); return; }
       if (size > big) W.push({ level: "error", msg: `${x.subject} ${x.name} [${x.groups.join(",")}]: ผู้เรียน ${size} คน แต่ห้อง${x.anyComputer ? "ปฏิบัติ" : x.rooms.length ? " " + x.rooms[0] : "ทฤษฎี"}จุได้มากสุด ${big} คน`,
         fix: x.groups.length > 1 ? "วิชานี้ถูกตั้งให้เรียนรวม ตรวจการตั้งค่าเรียนรวม (combinePrefixes) ว่าครอบคลุมวิชานี้จริงไหม" : "เพิ่มห้องที่ใหญ่ขึ้น หรือแก้ประเภทห้อง" });
     });
@@ -1953,6 +1954,9 @@ window.__startApp = function () {
           wb.SheetNames.forEach(n => tables.push({ name: f.name + " › " + n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null }) }));
         }
       }
+      const empty = TT.Import.prepare(tables).filter(t => !t.rows.length).map(t => t.name);
+      if (empty.length === tables.length) return toast("ไฟล์ว่างหรือมีแต่หัวตาราง ไม่มีข้อมูลให้นำเข้า: " + empty.join(", "), "err");
+      if (empty.length) toast("ไฟล์ที่ไม่มีข้อมูล (ข้ามไป): " + empty.join(", "), "err");
       $("#fileName").textContent = `${files.length} ไฟล์ (${tables.length} ตาราง): ${files.map(f => f.name).join(", ")}`;
       openMapper(tables);
     } catch (err) { toast("อ่านไฟล์ไม่ได้: " + err.message, "err"); }
@@ -3475,12 +3479,20 @@ window.__startApp = function () {
     }
     S.user = usr;
     if (usr.demo && usr.role === "teacher" && S.data) { const t = S.data.teachers.find(x => x.id === usr.ref); if (t) { usr.name = t.name; saveUsers(); } }
-    try { sessionStorage.setItem("tt_session", usr.u); } catch (e) { /* ignore */ }
+    try { sessionStorage.setItem("tt_session", S.sessFor(usr)); } catch (e) { /* ignore */ }
     $("#lgPass").value = ""; $("#lgErr").textContent = ""; $("#lgPass").type = "password"; $("#paneLogin .eye").classList.remove("on");
     applyRole();
     toast(`ยินดีต้อนรับ ${usr.name}`, "ok");
   }
   $("#lgBtn").onclick = doLogin;
+  // session = ชื่อผู้ใช้ + ลายเซ็นจาก hash รหัสผ่าน: พิมพ์ชื่อผู้ใช้ลง sessionStorage เองไม่ได้แล้ว
+  // และเปลี่ยนรหัสผ่านเมื่อไหร่ session เก่าใช้ไม่ได้ทันที (ระบบที่ใช้จริงควรตรวจฝั่งเซิร์ฟเวอร์ด้วย)
+  S.sessFor = (usr) => usr.u + "|" + sha256("sess|" + usr.salt + "|" + usr.hash);
+  S.userFromSess = (v) => {
+    const i = String(v || "").lastIndexOf("|"); if (i < 0) return null;
+    const usr = S.users.find(x => x.u === v.slice(0, i));
+    return usr && usr.status !== "pending" && S.sessFor(usr) === v ? usr : null;
+  };
   // ล้างข้อมูลเก่าที่ค้างในเบราว์เซอร์เครื่องนี้ (ไม่ลบข้อมูลบนเซิร์ฟเวอร์)
   $("#localReset").onclick = (e) => {
     e.preventDefault();
@@ -3783,7 +3795,7 @@ window.__startApp = function () {
         S.reqs.forEach(r => { if (r.u === old) r.u = nu; }); saveReqs();
         Object.assign(u, { u: nu, name, role, ref });
         if (pw) setPassword(u, pw);
-        if (self) { try { sessionStorage.setItem("tt_session", nu); } catch (e) { /* ignore */ } $("#userName").textContent = name; }
+        if (self) { try { sessionStorage.setItem("tt_session", S.sessFor(u)); } catch (e) { /* ignore */ } $("#userName").textContent = name; }
         editIdx = -1; saveUsers(); renderUsers();
         toast(`บันทึก ${nu} แล้ว${old !== nu ? ` (เปลี่ยนชื่อผู้ใช้จาก ${old})` : ""}${pw ? " · เปลี่ยนรหัสผ่านแล้ว" : ""}`, "ok");
       };
@@ -3857,7 +3869,7 @@ window.__startApp = function () {
   // ล็อกอิน: กู้ session เดิม หรือแสดงหน้าล็อกอิน
   let sess = null;
   try { sess = sessionStorage.getItem("tt_session"); } catch (e) { /* ignore */ }
-  const su = S.users.find(u => u.u === sess);
+  const su = S.userFromSess(sess);
   if (su) { S.user = su; S.applyRole(); } else $("#loginView").classList.add("show");
   // ไฟล์ฉบับฝังข้อมูล: โหลดข้อมูล -> บันทึก -> จัดตารางอัตโนมัติ
   if (window.EMBED) {

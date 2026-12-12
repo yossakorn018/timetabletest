@@ -82,6 +82,9 @@
           wb.SheetNames.forEach(n => tables.push({ name: f.name + " › " + n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null }) }));
         }
       }
+      const empty = TT.Import.prepare(tables).filter(t => !t.rows.length).map(t => t.name);
+      if (empty.length === tables.length) return toast("ไฟล์ว่างหรือมีแต่หัวตาราง ไม่มีข้อมูลให้นำเข้า: " + empty.join(", "), "err");
+      if (empty.length) toast("ไฟล์ที่ไม่มีข้อมูล (ข้ามไป): " + empty.join(", "), "err");
       $("#fileName").textContent = `${files.length} ไฟล์ (${tables.length} ตาราง): ${files.map(f => f.name).join(", ")}`;
       openMapper(tables);
     } catch (err) { toast("อ่านไฟล์ไม่ได้: " + err.message, "err"); }
@@ -498,7 +501,7 @@
   // ล็อกอิน: กู้ session เดิม หรือแสดงหน้าล็อกอิน
   let sess = null;
   try { sess = sessionStorage.getItem("tt_session"); } catch (e) { /* ignore */ }
-  const su = S.users.find(u => u.u === sess);
+  const su = S.userFromSess(sess);
   if (su) { S.user = su; S.applyRole(); } else $("#loginView").classList.add("show");
   // ไฟล์ฉบับฝังข้อมูล: โหลดข้อมูล -> บันทึก -> จัดตารางอัตโนมัติ
   if (window.EMBED) {

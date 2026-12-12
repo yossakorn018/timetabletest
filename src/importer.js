@@ -327,6 +327,7 @@
       const size = x.groups.reduce((a, g) => a + gById[g].size, 0);
       const pool = x.rooms.length ? x.rooms : x.anyComputer ? cfg.computerRooms.map(r => r.id) : cfg.theoryRooms;
       const big = Math.max(0, ...pool.map(r => cfg.roomCap[r] || 999));
+      if (!pool.length) { W.push({ level: "error", msg: `${x.subject} ${x.name} [${x.groups.join(",")}]: ไม่มี${x.anyComputer ? "ห้องปฏิบัติ" : "ห้องทฤษฎี"}ในข้อมูลห้องเลย`, fix: "ตรวจไฟล์ห้องว่าครบไหม และคอลัมน์ประเภทห้องเขียนว่า ทฤษฎี/ปฏิบัติ ถูกต้องไหม" }); return; }
       if (size > big) W.push({ level: "error", msg: `${x.subject} ${x.name} [${x.groups.join(",")}]: ผู้เรียน ${size} คน แต่ห้อง${x.anyComputer ? "ปฏิบัติ" : x.rooms.length ? " " + x.rooms[0] : "ทฤษฎี"}จุได้มากสุด ${big} คน`,
         fix: x.groups.length > 1 ? "วิชานี้ถูกตั้งให้เรียนรวม ตรวจการตั้งค่าเรียนรวม (combinePrefixes) ว่าครอบคลุมวิชานี้จริงไหม" : "เพิ่มห้องที่ใหญ่ขึ้น หรือแก้ประเภทห้อง" });
     });
