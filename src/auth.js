@@ -212,7 +212,10 @@
     $("#reqPanel").hidden = !n;
     if (!n) return;
     $("#reqCount").textContent = n + " รายการ";
-    $("#reqList").innerHTML = S.reqs.map((r, i) => r.type === "forgot" ? `
+    $("#reqList").innerHTML = S.reqs.map((r, i) => r.type === "unavail" ? `
+      <div class="req"><span class="ric">🙋</span><div class="rbody"><b>${esc(r.name)}</b> แจ้งสอนไม่ได้ วัน${esc(S.cfg.days[r.day] || "")} คาบ ${r.p1}${r.p2 > r.p1 ? "-" + r.p2 : ""}
+        <small>${esc(r.at)}${r.note ? " · " + esc(r.note) : ""}${S.current ? " · ชนกับตารางปัจจุบัน " + S.current.rows.filter(x => x.teachers.includes(r.ref) && Math.floor(x.slot / S.cfg.periods) === r.day && x.period >= r.p1 && x.period <= r.p2).length + " คาบ" : ""}</small></div>
+        <button class="small primary" data-unav="${i}">อนุมัติ</button><button class="small ghost" data-dismiss="${i}">ปฏิเสธ</button></div>` : r.type === "forgot" ? `
       <div class="req"><span class="ric">🔑</span><div class="rbody"><b>${esc(r.name)}</b> (<code>${esc(r.u)}</code>) ขอรีเซ็ตรหัสผ่าน
         <small>${esc(r.at)}${r.note ? " · " + esc(r.note) : ""}</small></div>
         <span class="pwwrap sm"><input type="password" id="rq-pw-${i}" value="1234">${EYE.replace("%s", "rq-pw-" + i)}</span>
@@ -233,6 +236,14 @@
         setPassword(usr, pw);
         done(i, `ตั้งรหัสผ่านใหม่ให้ ${r.u} แล้ว — แจ้งรหัส "${pw}" ให้ผู้ใช้`);
       });
+    });
+    box.querySelectorAll("[data-unav]").forEach(b => b.onclick = () => {
+      const i = +b.dataset.unav, r = S.reqs[i];
+      S.cfg.extraUnavailable = S.cfg.extraUnavailable || [];
+      for (let p = r.p1; p <= r.p2; p++) S.cfg.extraUnavailable.push({ teacher_id: r.ref, day: S.cfg.days[r.day], period: p, reason: r.note || "แจ้งไม่สะดวก" });
+      try { localStorage.setItem("tt_cfg", JSON.stringify(S.cfg)); } catch (e) { /* ignore */ }
+      if ($("#cfg")) $("#cfg").value = JSON.stringify(S.cfg, null, 2);
+      done(i, `อนุมัติแล้ว — กด "จัดตาราง" ใหม่เพื่อเลี่ยงเวลานี้ของ ${r.name}`);
     });
     box.querySelectorAll("[data-dismiss]").forEach(b => b.onclick = () => done(+b.dataset.dismiss, "ปิดคำขอแล้ว"));
     box.querySelectorAll("[data-approve]").forEach(b => b.onclick = () => {

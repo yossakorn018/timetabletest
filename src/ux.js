@@ -84,6 +84,7 @@
       td.addEventListener("mouseleave", () => box.querySelectorAll("td.dim").forEach(o => o.classList.remove("dim")));
     });
     renderNowNext();
+    if (S.renderHome) S.renderHome();
   };
 
   // ---------- 3) ตอนนี้ / คาบถัดไป ----------
@@ -198,3 +199,121 @@
     }
     if (e.key === "/" && $("#vSearch")) { e.preventDefault(); $("#vSearch").focus(); }
   });
+
+  // ================= หน้าของฉัน (อาจารย์ / นักศึกษา) =================
+  // วันนี้เรียน/สอนอะไร · สลับดูรายวัน · คาบว่าง · ภาระสอน · แจ้งเวลาไม่สะดวก · เพิ่มลงปฏิทิน · ตัวอักษรใหญ่
+  const TH_DAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+  let homeDay = null;
+  const loadBig = () => { try { return localStorage.getItem("ux_big") === "1"; } catch (e) { return false; } };
+  document.body.classList.toggle("big", loadBig());
+
+  function myRows() {
+    const me = S.user.ref, isT = S.user.role === "teacher";
+    return S.current.rows.filter(r => isT ? r.teachers.includes(me) : r.groups.includes(me));
+  }
+  // รวมคาบติดกันของวิชาเดียวกันเป็นบล็อก
+  function blocksOfDay(rows, d) {
+    const P = S.cfg.periods, out = [];
+    rows.filter(r => Math.floor(r.slot / P) === d).sort((a, b) => a.slot - b.slot).forEach(r => {
+      const k = r.set || r.section, last = out[out.length - 1];
+      if (last && last.key === k && last.end === r.slot - 1) { last.end = r.slot; last.rows.push(r); }
+      else if (!(last && last.key === k && last.start <= r.slot && r.slot <= last.end)) out.push({ key: k, start: r.slot, end: r.slot, rows: [r] });
+    });
+    return out;
+  }
+  S.renderHome = function () {
+    let el = $("#myHome");
+    if (!el) { el = document.createElement("div"); el.id = "myHome"; el.className = "noprint"; $("#gridTitle").before(el); }
+    if (!S.user || S.user.role === "admin" || !S.current) { el.hidden = true; return; }
+    const isT = S.user.role === "teacher", P = S.cfg.periods, now = new Date();
+    const rows = myRows();
+    const todayIdx = S.cfg.days.indexOf(TH_DAYS[now.getDay()]);
+    if (homeDay === null) homeDay = todayIdx >= 0 ? todayIdx : 0;
+    const perDay = S.cfg.days.map((_, d) => new Set(rows.filter(r => Math.floor(r.slot / P) === d).map(r => r.slot)).size);
+    const maxDay = Math.max(1, ...perDay);
+    const blocks = blocksOfDay(rows, homeDay);
+    const tm = TT.timeModel(S.data, S.cfg);
+    // เส้นเวลาของวันที่เลือก: วิชา + คาบว่างระหว่างวัน + คาบล็อก
+    const items = [];
+    if (blocks.length) {
+      const first = blocks[0].start % P, lastP = blocks[blocks.length - 1].end % P;
+      let p = first;
+      while (p <= lastP) {
+        const s = homeDay * P + p, b = blocks.find(x => x.start === s);
+        if (b) { items.push({ b }); p = b.end % P + 1; continue; }
+        if (tm.locked[s] !== undefined) { items.push({ lock: tm.locked[s], p }); p++; continue; }
+        let q = p; while (q + 1 <= lastP && !blocks.some(x => x.start === homeDay * P + q + 1) && tm.locked[homeDay * P + q + 1] === undefined) q++;
+        items.push({ free: [p, q] }); p = q + 1;
+      }
+    }
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const isNow = (b) => homeDay === todayIdx && nowMin >= S.cfg.startHour * 60 + (b.start % P) * 60 && nowMin < S.cfg.startHour * 60 + (b.end % P + 1) * 60;
+    const who = (r) => isT ? "กลุ่ม " + [...new Set(r.groups)].join(", ") : [...new Set(r.teachers)].map(tName).join(", ");
+    const all = S.data.teachers.map(t => new Set(S.current.rows.filter(r => r.teachers.includes(t.id)).map(r => r.slot)).size).filter(Boolean);
+    const avg = all.length ? (all.reduce((a, b) => a + b, 0) / all.length) : 0;
+    const total = perDay.reduce((a, b) => a + b, 0);
+    const myReqs = S.reqs.filter(r => r.type === "unavail" && r.u === S.user.u);
+    el.hidden = false;
+    el.innerHTML = `
+      <div class="hello"><div><h3>สวัสดี ${esc(S.user.name)} 👋</h3>
+        <p class="muted">${now.toLocaleDateString("th-TH", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · สัปดาห์นี้${isT ? "สอน" : "เรียน"} <b>${total}</b> คาบ</p></div>
+        <div class="tools"><button type="button" id="icsBtn" class="small">📅 เพิ่มลงปฏิทิน</button>
+        <button type="button" id="bigBtn" class="small ghost" aria-pressed="${loadBig()}">ก ก+ ตัวอักษรใหญ่</button></div></div>
+      <div class="daychips" role="tablist">${S.cfg.days.map((d, i) => `<button type="button" role="tab" aria-selected="${i === homeDay}" data-day="${i}" class="${i === homeDay ? "on" : ""}">
+        <span>${esc(d)}${i === todayIdx ? " · วันนี้" : ""}</span><i style="width:${perDay[i] / maxDay * 100}%"></i><small>${perDay[i]} คาบ</small></button>`).join("")}</div>
+      <div class="dayline">${items.length ? items.map(it => it.b ? (() => { const r = it.b.rows[0], names = [...new Set(it.b.rows.map(x => x.name))];
+          return `<div class="blk k-${esc(r.kind)} ${isNow(it.b) ? "now" : ""}"><time>${hhmm(it.b.start % P + 1)}<br>–${hhmm(it.b.end % P + 2)}</time>
+            <div><b>${esc(names.join(" / "))}</b>${isNow(it.b) ? ' <span class="live">● ตอนนี้</span>' : ""}<br><small>${esc(r.subject)} · ${esc(who(r))}</small></div>
+            <span class="room">📍 ${esc([...new Set(it.b.rows.flatMap(x => x.rooms))].map(roomLabel).join(" + ") || "-")}</span></div>`; })()
+        : it.lock ? `<div class="gap lock">☕ ${esc(it.lock)} · ${hhmm(it.p + 1)}</div>`
+        : `<div class="gap">🕊️ ว่าง ${hhmm(it.free[0] + 1)}–${hhmm(it.free[1] + 2)} (${it.free[1] - it.free[0] + 1} คาบ)${isT ? "" : " · พักผ่อนหรือทบทวนบทเรียน"}</div>`).join("")
+        : `<p class="empty">วัน${esc(S.cfg.days[homeDay])}ไม่มีคาบ${isT ? "สอน" : "เรียน"} 🎉</p>`}</div>
+      ${isT ? `<div class="tcard"><div><b>ภาระสอน ${total} คาบ/สัปดาห์</b><div class="meter"><i style="width:${Math.min(100, total / Math.max(avg * 1.6, 1) * 100)}%"></i><em style="left:${Math.min(100, avg / Math.max(avg * 1.6, 1) * 100)}%"></em></div>
+          <small class="muted">เส้นตั้ง = ค่าเฉลี่ยอาจารย์ทั้งคณะ ${avg.toFixed(1)} คาบ</small></div>
+          <div><button type="button" id="unavBtn" class="small primary">🙋 แจ้งเวลาไม่สะดวก</button></div></div>
+        <form id="unavForm" class="panel" hidden><b>แจ้งเวลาที่สอนไม่ได้ (ส่งถึงผู้ดูแลระบบ)</b>
+          <div class="row"><label>วัน <select id="uaDay">${S.cfg.days.map((d, i) => `<option value="${i}">${esc(d)}</option>`).join("")}</select></label>
+          <label>คาบ <select id="uaP1">${Array.from({ length: P }, (_, i) => `<option value="${i + 1}">${i + 1} (${hhmm(i + 1)})</option>`).join("")}</select></label>
+          <label>ถึง <select id="uaP2">${Array.from({ length: P }, (_, i) => `<option value="${i + 1}" ${i === P - 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label></div>
+          <div class="row"><label style="flex:1">เหตุผล <input id="uaNote" placeholder="เช่น ไปราชการ / ประชุมภายนอก" style="flex:1"></label>
+          <button type="submit" class="primary small">ส่งคำขอ</button><button type="button" id="uaCancel" class="ghost small">ยกเลิก</button></div></form>
+        ${myReqs.length ? `<div class="myreq">${myReqs.map(r => `<span>⏳ ${esc(S.cfg.days[r.day])} คาบ ${r.p1}${r.p2 > r.p1 ? "-" + r.p2 : ""} · รออนุมัติ</span>`).join("")}</div>` : ""}` : ""}`;
+    el.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { homeDay = +b.dataset.day; S.renderHome(); });
+    $("#bigBtn").onclick = () => { const v = !document.body.classList.contains("big"); document.body.classList.toggle("big", v); try { localStorage.setItem("ux_big", v ? "1" : "0"); } catch (e) { /* ignore */ } S.renderHome(); };
+    $("#icsBtn").onclick = () => exportICS(rows, isT);
+    if (isT) {
+      const f = $("#unavForm");
+      $("#unavBtn").onclick = () => { f.hidden = !f.hidden; };
+      $("#uaCancel").onclick = () => { f.hidden = true; };
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        const day = +$("#uaDay").value, p1 = +$("#uaP1").value, p2 = Math.max(p1, +$("#uaP2").value);
+        S.reqs.push({ id: Date.now(), type: "unavail", u: S.user.u, name: S.user.name, ref: S.user.ref, day, p1, p2, note: $("#uaNote").value.trim(),
+          at: new Date().toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) });
+        try { localStorage.setItem("tt_requests", JSON.stringify(S.reqs)); } catch (e2) { /* ignore */ }
+        toast("ส่งคำขอถึงผู้ดูแลระบบแล้ว", "ok"); S.renderHome();
+      };
+    }
+  };
+
+  // ไฟล์ปฏิทิน .ics: นำเข้า Google Calendar / ปฏิทิน iPhone ได้ ซ้ำทุกสัปดาห์ 16 สัปดาห์ (1 ภาคเรียน)
+  function exportICS(rows, isT) {
+    const P = S.cfg.periods, now = new Date();
+    const monday = new Date(now); monday.setHours(0, 0, 0, 0);
+    monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7) - (monday.getDay() === 1 ? 7 : 0));
+    const dayOffset = (name) => { const i = TH_DAYS.indexOf(name); return i <= 0 ? 6 : i - 1; };
+    const fmt = (d) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}T${pad2(d.getHours())}${pad2(d.getMinutes())}00`;
+    const escI = (s) => String(s).replace(/[\;,]/g, m => "\\" + m).replace(/\n/g, "\\n");
+    const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//timetable//TH", "CALSCALE:GREGORIAN"];
+    S.cfg.days.forEach((dn, d) => blocksOfDay(rows, d).forEach((b, k) => {
+      const r = b.rows[0], st = new Date(monday); st.setDate(monday.getDate() + dayOffset(dn)); st.setHours(S.cfg.startHour + b.start % P, 0, 0, 0);
+      const en = new Date(st); en.setHours(S.cfg.startHour + b.end % P + 1);
+      L.push("BEGIN:VEVENT", `UID:${r.section}-${d}-${k}@timetable`, `DTSTAMP:${fmt(now)}`, `DTSTART:${fmt(st)}`, `DTEND:${fmt(en)}`, "RRULE:FREQ=WEEKLY;COUNT=16",
+        `SUMMARY:${escI(r.subject + " " + [...new Set(b.rows.map(x => x.name))].join(" / "))}`,
+        `LOCATION:${escI([...new Set(b.rows.flatMap(x => x.rooms))].map(roomLabel).join(" + "))}`,
+        `DESCRIPTION:${escI(isT ? "กลุ่ม " + [...new Set(r.groups)].join(", ") : "ผู้สอน " + [...new Set(r.teachers)].map(tName).join(", "))}`, "END:VEVENT");
+    }));
+    L.push("END:VCALENDAR");
+    download(`ตาราง_${S.user.u}.ics`, new Blob([L.join("\r\n")], { type: "text/calendar" }));
+    toast("ดาวน์โหลดไฟล์ปฏิทินแล้ว เปิดไฟล์เพื่อเพิ่มลงปฏิทินในมือถือ", "ok");
+  }
