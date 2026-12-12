@@ -463,6 +463,17 @@ body.big table.grid td.cell small, body.big .dayline .blk small { font-size: 14p
 #cellPop .chip.sel { background: var(--pri); color: #fff; border-color: var(--pri); }
 #cellPop .mvreq { margin-top: 8px; }
 #cellPop .pendingNote { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+
+/* ---------- เมนูข้อมูลอาจารย์ / การเปลี่ยนแปลง ---------- */
+.tlist select, .tlist input[type=number] { padding: 5px 8px; }
+.tlist input[type=number] { width: 92px; }
+.tlist td { vertical-align: middle; }
+.nowrap { white-space: nowrap; }
+.uchip { display: inline-flex; align-items: center; gap: 4px; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 12.5px; margin: 2px; }
+.uchip .ux { border: 0; background: transparent; padding: 0 6px; font-size: 12px; color: #9a3412; }
+.two2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.two2 .panel h3, #changesBox .panel h3 { margin-top: 0; }
+#teachersImp:empty, #changesImp:empty { display: none; }
 </style>
 </head>
 <body>
@@ -523,7 +534,9 @@ body.big table.grid td.cell small, body.big .dayline .blk small { font-size: 14p
   <button data-tab="view" data-roles="admin,teacher,student"><span class="num">4</span><span id="viewNavLabel">ดูตาราง/ส่งออก</span></button>
   <button data-tab="report"><span class="num">5</span>รายงาน</button>
   <button data-tab="bench"><span class="num">6</span>หลักฐาน/ทดสอบ</button>
-  <button data-tab="users"><span class="num">7</span>จัดการผู้ใช้<span class="nbadge" id="navBadge" hidden></span></button>
+  <button data-tab="teachers"><span class="num">7</span>ข้อมูลอาจารย์</button>
+  <button data-tab="changes"><span class="num">8</span>การเปลี่ยนแปลง/สอนแทน<span class="nbadge" id="chgBadge" hidden></span></button>
+  <button data-tab="users"><span class="num">9</span>จัดการผู้ใช้<span class="nbadge" id="navBadge" hidden></span></button>
 </nav>
 <main>
 <section class="tab" id="import">
@@ -670,6 +683,17 @@ body.big table.grid td.cell small, body.big .dayline .blk small { font-size: 14p
     <p class="analogy">💡 ตารางนี้ตอบคำถามว่า "ถ้ามหาวิทยาลัยใหญ่ขึ้น 10 เท่า ระบบยังไหวไหม" — ดูคอลัมน์ <b>คาบที่ขาด</b> (ควรเป็น 0) และ <b>เวลาเฉลี่ย</b> (ควรน้อย)</p>
     <table class="list" id="stressTable"></table>
   </div>
+</section>
+<section class="tab" id="teachers" hidden>
+  <h2>ข้อมูลอาจารย์</h2>
+  <div class="row noprint"><input id="tSearch" placeholder="ค้นหาชื่อหรือรหัส"></div>
+  <div id="teachersImp"></div>
+  <div id="teachersBox"></div>
+</section>
+<section class="tab" id="changes" hidden>
+  <h2>การเปลี่ยนแปลงระหว่างภาคเรียน / สอนแทน</h2>
+  <p class="muted">ปรับตารางเฉพาะจุดเมื่อมีเหตุการณ์ โดยไม่จัดใหม่ทั้งหมด · ทุกการเปลี่ยนแปลงถูกบันทึกและแจ้งเตือนอาจารย์/นักศึกษาที่เกี่ยวข้อง</p>
+  <div id="changesBox"></div>
 </section>
 <section class="tab" id="users" hidden>
   <h2>จัดการผู้ใช้และบทบาท</h2>
@@ -1860,6 +1884,8 @@ window.__startApp = function () {
     document.querySelectorAll("section.tab").forEach(s => s.hidden = s.id !== id);
     if (id === "view") renderView();
     if (id === "report") renderReport();
+    if (id === "teachers" && S.renderTeachers) S.renderTeachers();
+    if (id === "changes" && S.renderChanges) S.renderChanges();
   }
   // เอฟเฟกต์คลื่นตอนกดปุ่ม
   document.addEventListener("pointerdown", (e) => {
@@ -2768,6 +2794,7 @@ window.__startApp = function () {
       <h4>${subjects.map(esc).join("<br>")}</h4>
       <p class="when">🕘 ${esc(slotName(d.start))}${d.len > 1 ? " – คาบ " + (end % P + 1) : ""} · ${d.len} คาบ</p>
       <dl><dt>ผู้สอน</dt><dd>${esc(teachers.join(", "))}</dd><dt>กลุ่ม</dt><dd>${esc(groups.join(", "))}</dd><dt>ห้อง/สนาม</dt><dd>${esc(rooms.join(" + ") || "-")}</dd></dl>
+      ${admin ? `<div class="row"><button type="button" class="small" id="popSub">🔁 เปลี่ยนผู้สอนวิชานี้</button></div>` : ""}
       <h5>🤖 ทำไมอยู่ช่องนี้</h5>
       <ul class="why">
         <li>✓ ผู้สอน${teachers.length > 1 ? "ทั้ง " + teachers.length + " คน" : ""}ว่างตรงกัน และไม่ติดเวลาประชุม</li>
@@ -2781,6 +2808,7 @@ window.__startApp = function () {
         <div class="chips">${alts.slice(0, 8).map(s => `<button type="button" class="chip" data-to="${s}" ${admin || owner ? "" : "disabled"}>${esc(slotName(s))}</button>`).join("")}${alts.length > 8 ? `<span class="muted small">และอีก ${alts.length - 8} ช่อง</span>` : ""}</div>
         ${owner ? `<div class="row mvreq" hidden><input id="mvNote" placeholder="เหตุผล เช่น ติดประชุมภายนอก" style="flex:1"><button type="button" id="mvSend" class="primary small">ส่งคำขอ</button></div>` : ""}` : ""}`;
     pop.querySelector(".x").onclick = closePop;
+    if ($("#popSub")) $("#popSub").onclick = () => { closePop(); S.openSubstitute(r0.section); };
     pop.querySelectorAll(".chip[data-to]").forEach(b => b.onclick = () => {
       if (owner) {   // อาจารย์: เลือกช่อง แล้วกรอกเหตุผลก่อนส่งคำขอ
         pop.querySelectorAll(".chip").forEach(c => c.classList.toggle("sel", c === b));
@@ -3178,101 +3206,190 @@ window.__startApp = function () {
     ch.push({ id: Date.now(), at: new Date().toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }), title, items });
     saveChanges(ch);
     $("#chgResult").innerHTML = `<div class="res ${stuck.length ? "warn" : "ok"}"><b>${esc(title)}</b>
-      <p>${moved.length ? `ย้าย ${moved.length} บล็อก` : "ไม่ต้องย้ายวิชาใด"} · ตรวจผลใหม่ผ่าน <b>${S.current.v.passed}/${S.current.v.total}</b> เงื่อนไข · ส่วนอื่นของตารางไม่เปลี่ยน</p>
+      <p>${moved.length ? `ย้าย ${moved.length} บล็อก` : stuck.length ? "ยังย้ายไม่ได้" : "ไม่ต้องย้ายวิชาใด"} · ตรวจผลใหม่ผ่าน <b>${S.current.v.passed}/${S.current.v.total}</b> เงื่อนไข · ส่วนอื่นของตารางไม่เปลี่ยน</p>
       ${items.length ? `<ul>${items.map(i => `<li>${esc(i.text)}</li>`).join("")}</ul>` : ""}
       ${stuck.length ? `<p class="err">⚠ ย้ายทีละวิชาไม่ได้ ${stuck.length} บล็อก: ${stuck.map(d => esc(blockText(d))).join(", ")} (ไม่มีช่องที่ทุกคนว่างพร้อมกัน)</p>
         <button type="button" class="primary" id="reoptBtn">🤖 ให้ AI จัดใหม่แบบเปลี่ยนน้อยที่สุด</button>` : ""}
       <p class="muted small">🔔 ระบบแจ้งเตือนอาจารย์และนักศึกษาที่เกี่ยวข้องในหน้าของเขาแล้ว · กด ↶ ย้อนกลับเพื่อยกเลิกทีละขั้น</p></div>`;
     if ($("#reoptBtn")) $("#reoptBtn").onclick = () => reoptimize(title);
+    if ($("#chgHist")) renderHist();
     toast(stuck.length ? `ปรับแล้ว แต่ยังมี ${stuck.length} บล็อกที่หาช่องไม่ได้` : "ปรับตารางเฉพาะจุดเรียบร้อย", stuck.length ? "err" : "ok");
     if (!stuck.length && S.current.v.passed === S.current.v.total && S.celebrate) S.celebrate();
   }
 
-  function renderChangePanel() {
-    let el = $("#chgPanel");
-    if (!S.isAdmin || !S.isAdmin() || !S.current) { if (el) el.hidden = true; return; }
-    if (el) { el.hidden = false; return; }
-    el = document.createElement("details"); el.id = "chgPanel"; el.className = "noprint";
-    $("#gridTitle").before(el);
-    const tOpts = S.data.teachers.map(t => `<option value="${esc(t.id)}">${esc(t.name)}${t.role === "Manager" ? " (ผู้บริหาร)" : ""}</option>`).join("");
-    const secOpts = S.data.sections.map(s => `<option value="${esc(s.id)}">${esc(s.subject + " " + s.name + " · " + s.groups.join(","))}</option>`).join("");
-    el.innerHTML = `<summary>🔄 เหตุการณ์ระหว่างภาคเรียน — ปรับตารางเฉพาะจุด ไม่ต้องจัดใหม่ทั้งหมด</summary>
-      <div class="chgtabs" role="tablist"><button type="button" class="on" data-c="role">⬆ เลื่อนตำแหน่ง</button><button type="button" data-c="leave">🧳 ลา/ไปราชการ</button><button type="button" data-c="sub">🔁 เปลี่ยนผู้สอน</button></div>
-      <div class="chgbody" data-c="role"><p class="muted">เช่น อาจารย์ได้รับแต่งตั้งเป็นผู้อำนวยการ/ผู้บริหาร ต้องว่างช่วงประชุมฝ่ายบริหาร (${esc(S.cfg.managerBlock.map(b => b.day + " คาบ " + (b.periods || [b.period]).join(",")).join(" · "))})</p>
-        <div class="row"><label>ผู้สอน <select id="chT">${tOpts}</select></label><label>ตำแหน่งใหม่ <select id="chRole"><option value="Manager">ผู้บริหาร (ผู้อำนวยการ/รอง/หัวหน้า)</option><option value="Teacher">อาจารย์</option></select></label>
-        <button type="button" id="chRoleGo" class="primary">วิเคราะห์ผลกระทบ</button></div></div>
-      <div class="chgbody" data-c="leave" hidden><div class="row"><label>ผู้สอน <select id="lvT">${tOpts}</select></label>
-        <label>วัน <select id="lvDay">${S.cfg.days.map((d, i) => `<option value="${i}">${esc(d)}</option>`).join("")}</select></label>
-        <label>คาบ <select id="lvP1">${Array.from({ length: S.cfg.periods }, (_, i) => `<option>${i + 1}</option>`).join("")}</select></label>
-        <label>ถึง <select id="lvP2">${Array.from({ length: S.cfg.periods }, (_, i) => `<option ${i === S.cfg.periods - 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>
-        <input id="lvNote" placeholder="เหตุผล เช่น ไปราชการ"><button type="button" id="lvGo" class="primary">วิเคราะห์ผลกระทบ</button></div></div>
-      <div class="chgbody" data-c="sub" hidden><div class="row"><label>ตอนเรียน <select id="sbSec">${secOpts}</select></label>
-        <label>ผู้สอนใหม่ <select id="sbT">${tOpts}</select></label><button type="button" id="sbGo" class="primary">ตรวจว่าสอนได้ไหม</button></div></div>
-      <div id="chgImpact"></div><div id="chgResult"></div>
-      <details class="hist"><summary>ประวัติการเปลี่ยนแปลง</summary><div id="chgHist"></div></details>`;
-    el.querySelectorAll(".chgtabs button").forEach(b => b.onclick = () => {
-      el.querySelectorAll(".chgtabs button").forEach(x => x.classList.toggle("on", x === b));
-      el.querySelectorAll(".chgbody").forEach(x => x.hidden = x.dataset.c !== b.dataset.c);
-      $("#chgImpact").innerHTML = ""; $("#chgResult").innerHTML = "";
-    });
-    el.addEventListener("toggle", renderHist);
-    const impact = (title, slotsBad, tid, onApply, note) => {
-      const blocks = blocksWhere(r => r.teachers.includes(tid) && slotsBad.has(r.slot));
-      $("#chgResult").innerHTML = "";
-      $("#chgImpact").innerHTML = `<div class="imp"><b>${esc(title)}</b>
-        <p>${blocks.length ? `กระทบ <b>${blocks.length}</b> บล็อก ${blocks.reduce((a, d) => a + d.len, 0)} คาบ — ต้องย้าย:` : "✅ ไม่กระทบตารางปัจจุบันเลย บันทึกได้ทันที"}</p>
-        ${blocks.length ? `<ul>${blocks.map(d => `<li>${esc(blockText(d))} · ${esc(slotName(d.start))}${d.len > 1 ? " (" + d.len + " คาบ)" : ""}</li>`).join("")}</ul>` : ""}
-        ${note ? `<p class="muted small">${esc(note)}</p>` : ""}
-        <div class="row"><button type="button" class="primary" id="impGo">${blocks.length ? "✓ ปรับเฉพาะจุด (ย้ายน้อยที่สุด)" : "✓ บันทึก"}</button><button type="button" class="ghost" id="impNo">ยกเลิก</button></div></div>`;
-      $("#impNo").onclick = () => { $("#chgImpact").innerHTML = ""; };
-      $("#impGo").onclick = () => { onApply(); $("#chgImpact").innerHTML = ""; const res = minimalRepair(blocksWhere(r => r.teachers.includes(tid) && slotsBad.has(r.slot))); finish(title, res.moved, res.stuck); };
-    };
-    $("#chRoleGo").onclick = () => {
-      const tid = $("#chT").value, role = $("#chRole").value, t = S.data.teachers.find(x => x.id === tid);
-      if (t.role === role) return toast(`${t.name} เป็น${role === "Manager" ? "ผู้บริหาร" : "อาจารย์"}อยู่แล้ว`, "err");
-      // จำลองตำแหน่งใหม่ แล้วให้ engine บอกว่าช่องไหนผู้สอนคนนี้ "ไม่ว่าง"
-      const sim = Object.assign({}, S.data, { teachers: S.data.teachers.map(x => x.id === tid ? Object.assign({}, x, { role }) : x) });
-      const bad = new Set((TT.timeModel(sim, S.cfg).unav[tid]) || []);
-      impact(`${t.name} → ${role === "Manager" ? "ผู้บริหาร" : "อาจารย์"}`, bad, tid, () => {
-        S.cfg.roleOverride = Object.assign({}, S.cfg.roleOverride, { [tid]: role }); t.role = role; saveCfg();
-      }, role === "Manager" ? "หลังบันทึก ผู้สอนคนนี้จะถูกกันเวลาประชุมฝ่ายบริหารทุกครั้งที่จัดตารางใหม่" : "หลังบันทึก ผู้สอนคนนี้สอนช่วงประชุมได้ตามปกติ");
-    };
-    $("#lvGo").onclick = () => {
-      const tid = $("#lvT").value, d = +$("#lvDay").value, p1 = +$("#lvP1").value, p2 = Math.max(p1, +$("#lvP2").value), P = S.cfg.periods;
-      const bad = new Set(); for (let p = p1; p <= p2; p++) bad.add(d * P + p - 1);
-      const t = S.data.teachers.find(x => x.id === tid), note = $("#lvNote").value.trim() || "ลา/ไปราชการ";
-      impact(`${t.name} ${note} วัน${S.cfg.days[d]} คาบ ${p1}${p2 > p1 ? "-" + p2 : ""}`, bad, tid, () => {
-        S.cfg.extraUnavailable = S.cfg.extraUnavailable || [];
-        for (let p = p1; p <= p2; p++) S.cfg.extraUnavailable.push({ teacher_id: tid, day: S.cfg.days[d], period: p, reason: note });
-        saveCfg();
-      });
-    };
-    $("#sbGo").onclick = () => {
-      const sid = $("#sbSec").value, tid = $("#sbT").value, sec = S.data.sections.find(s => s.id === sid), t = S.data.teachers.find(x => x.id === tid);
-      const mine = S.current.rows.filter(r => r.section === sid);
-      if (sec.teachers.includes(tid)) return toast(`${t.name} สอนตอนนี้อยู่แล้ว`, "err");
-      const tm = TT.timeModel(S.data, S.cfg);
-      const clash = mine.filter(r => (tm.unav[tid] && tm.unav[tid].has(r.slot)) || S.current.rows.some(o => o !== r && o.slot === r.slot && o.teachers.includes(tid)));
-      const old = sec.teachers.map(tName).join(", ");
-      $("#chgResult").innerHTML = "";
-      $("#chgImpact").innerHTML = `<div class="imp"><b>เปลี่ยนผู้สอน ${esc(sec.subject + " " + sec.name)} จาก ${esc(old)} → ${esc(t.name)}</b>
-        <p>${clash.length ? `⚠ ${esc(t.name)} ไม่ว่าง ${clash.length} คาบ (${esc([...new Set(clash.map(r => slotName(r.slot)))].join(", "))}) — ระบบจะย้ายคาบเหล่านั้นไปช่องที่ทุกคนว่าง` : `✅ ${esc(t.name)} ว่างทุกคาบของวิชานี้ เปลี่ยนได้ทันทีโดยไม่ต้องย้ายเวลา`}</p>
-        <div class="row"><button type="button" class="primary" id="impGo">✓ เปลี่ยนผู้สอน</button><button type="button" class="ghost" id="impNo">ยกเลิก</button></div></div>`;
-      $("#impNo").onclick = () => { $("#chgImpact").innerHTML = ""; };
-      $("#impGo").onclick = () => {
-        const oldIds = sec.teachers.slice(), newT = [tid];
-        S.cfg.teacherSubs = Object.assign({}, S.cfg.teacherSubs, { [sid]: newT }); saveCfg();
-        sec.teachers = newT.slice();
-        mine.forEach(r => { r.teachers = newT.slice(); });
-        $("#chgImpact").innerHTML = "";
-        // คาบที่ผู้สอนใหม่ชน: ย้ายเฉพาะคาบนั้น
-        const tm2 = TT.timeModel(S.data, S.cfg);
-        const res = minimalRepair(blocksWhere(r => r.section === sid && ((tm2.unav[tid] && tm2.unav[tid].has(r.slot)) || S.current.rows.some(o => o !== r && o.slot === r.slot && o.teachers.includes(tid)))));
-        finish(`เปลี่ยนผู้สอน ${sec.subject} ${sec.name} → ${t.name}`, res.moved, res.stuck,
-          [{ text: `${sec.subject} ${sec.name} (${sec.groups.join(", ")}) เปลี่ยนผู้สอนจาก ${old} เป็น ${t.name}`, teachers: [tid, ...oldIds], groups: sec.groups }]);
-      };
+  // ---------- กล่องผลกระทบ/ผลลัพธ์ (ใช้ร่วมกันทั้งหน้าข้อมูลอาจารย์และหน้าการเปลี่ยนแปลง) ----------
+  const impBox = document.createElement("div"); impBox.id = "chgImpact";
+  const resBox = document.createElement("div"); resBox.id = "chgResult";
+  const mountImpact = (host, keep) => { host.append(impBox, resBox); if (!keep) { impBox.innerHTML = ""; resBox.innerHTML = ""; } };
+  const tOptions = (sel) => S.data.teachers.map(t => `<option value="${esc(t.id)}" ${t.id === sel ? "selected" : ""}>${esc(t.name)}${t.role === "Manager" ? " (ผู้บริหาร)" : ""}</option>`).join("");
+  function goTeacher(tid) { showTab("view"); $("#vType").value = "teacher"; $("#vEntity").innerHTML = ""; renderView(); $("#vEntity").value = tid; renderView(); }
+  // แสดงผลกระทบ แล้วให้ผู้ดูแลยืนยัน → ซ่อมเฉพาะจุด
+  function impact(title, slotsBad, tid, onApply, note) {
+    const blocks = S.current ? blocksWhere(r => r.teachers.includes(tid) && slotsBad.has(r.slot)) : [];
+    resBox.innerHTML = "";
+    impBox.innerHTML = `<div class="imp"><b>${esc(title)}</b>
+      <p>${!S.current ? "ยังไม่มีตาราง — บันทึกเงื่อนไขไว้ใช้ตอนจัดตาราง" : blocks.length ? `กระทบ <b>${blocks.length}</b> บล็อก ${blocks.reduce((a, d) => a + d.len, 0)} คาบ — ต้องย้าย:` : "✅ ไม่กระทบตารางปัจจุบันเลย บันทึกได้ทันที"}</p>
+      ${blocks.length ? `<ul>${blocks.map(d => `<li>${esc(blockText(d))} · ${esc(slotName(d.start))}${d.len > 1 ? " (" + d.len + " คาบ)" : ""}</li>`).join("")}</ul>` : ""}
+      ${note ? `<p class="muted small">${esc(note)}</p>` : ""}
+      <div class="row"><button type="button" class="primary" id="impGo">${blocks.length ? "✓ ปรับเฉพาะจุด (ย้ายน้อยที่สุด)" : "✓ บันทึก"}</button><button type="button" class="ghost" id="impNo">ยกเลิก</button></div></div>`;
+    impBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("#impNo").onclick = () => { impBox.innerHTML = ""; if (S.renderTeachers) S.renderTeachers(); };
+    $("#impGo").onclick = () => {
+      onApply(); impBox.innerHTML = "";
+      if (!S.current) { toast("บันทึกแล้ว", "ok"); S.renderTeachers(); return; }
+      const res = minimalRepair(blocksWhere(r => r.teachers.includes(tid) && slotsBad.has(r.slot)));
+      finish(title, res.moved, res.stuck);
+      resBox.querySelector(".res").insertAdjacentHTML("beforeend", `<button type="button" class="small" id="seeT">📅 ดูตารางสอนของ ${esc(tName(tid))}</button>`);
+      $("#seeT").onclick = () => goTeacher(tid);
+      if (!$("#teachers").hidden) S.renderTeachers(true);
+      if (!$("#changes").hidden) S.renderChanges(true);
     };
   }
+  const unavOf = (tid) => (S.cfg.extraUnavailable || []).map((u, i) => [u, i]).filter(([u]) => u.teacher_id === tid);
+
+  // ================= เมนู: ข้อมูลอาจารย์ =================
+  S.renderTeachers = function (keepResult) {
+    const box = $("#teachersBox");
+    if (!S.data) { box.innerHTML = `<p class="muted">นำเข้าข้อมูลก่อน</p>`; return; }
+    const P = S.cfg.periods, load = {};
+    if (S.current) S.current.rows.forEach(r => r.teachers.forEach(t => { (load[t] = load[t] || new Set()).add(r.slot); }));
+    const q = ($("#tSearch").value || "").trim();
+    const list = S.data.teachers.filter(t => !q || (t.id + t.name).includes(q));
+    const mb = S.cfg.managerBlock.map(b => `${b.day} คาบ ${(b.periods || [b.period]).join(",")}`).join(" · ");
+    box.innerHTML = `<p class="muted small">ผู้บริหารต้องว่างช่วงประชุมฝ่ายบริหาร (${esc(mb)}) · ตำแหน่งเป็นเงื่อนไขการจัดตาราง ไม่เกี่ยวกับสิทธิ์เข้าระบบ (สิทธิ์อยู่ที่เมนูจัดการผู้ใช้)</p>
+      <div class="scroll"><table class="list tlist"><tr><th>รหัส</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>ภาระสอน</th><th>สอนสูงสุด/วัน</th><th>เวลาไม่ว่างเพิ่มเติม</th><th></th></tr>
+      ${list.map(t => { const u = unavOf(t.id); return `<tr data-t="${esc(t.id)}"><td>${esc(t.id)}</td><td>${esc(t.name)}</td>
+        <td><select class="tRole" aria-label="ตำแหน่งของ ${esc(t.name)}"><option value="Teacher" ${t.role !== "Manager" ? "selected" : ""}>อาจารย์</option><option value="Manager" ${t.role === "Manager" ? "selected" : ""}>ผู้บริหาร</option></select></td>
+        <td>${load[t.id] ? load[t.id].size : 0} คาบ</td>
+        <td><input type="number" class="tMax" min="0" max="${P}" value="${(S.cfg.teacherMaxDay || {})[t.id] || ""}" placeholder="ไม่จำกัด" aria-label="สอนสูงสุดต่อวันของ ${esc(t.name)}"></td>
+        <td>${u.length ? u.map(([x, i]) => `<span class="uchip">${esc(x.day)} ${x.period ? "คาบ " + x.period : "ทั้งวัน"}${x.reason ? " · " + esc(x.reason) : ""}<button type="button" class="ux" data-del="${i}" aria-label="ลบ">✕</button></span>`).join("") : `<span class="muted small">—</span>`}</td>
+        <td class="nowrap"><button type="button" class="small tLeave">🧳 แจ้งลา</button> ${S.current ? `<button type="button" class="small ghost tSee">📅 ตาราง</button>` : ""}</td></tr>`; }).join("")}</table></div>`;
+    if (!keepResult) mountImpact($("#teachersImp"));
+    box.querySelectorAll("tr[data-t]").forEach(tr => {
+      const tid = tr.dataset.t, t = S.data.teachers.find(x => x.id === tid);
+      tr.querySelector(".tRole").onchange = (e) => {
+        const role = e.target.value;
+        const sim = Object.assign({}, S.data, { teachers: S.data.teachers.map(x => x.id === tid ? Object.assign({}, x, { role }) : x) });
+        const bad = new Set((TT.timeModel(sim, S.cfg).unav[tid]) || []);
+        mountImpact($("#teachersImp"));
+        impact(`${t.name} → ${role === "Manager" ? "ผู้บริหาร" : "อาจารย์"}`, role === "Manager" ? bad : new Set(), tid, () => {
+          S.cfg.roleOverride = Object.assign({}, S.cfg.roleOverride, { [tid]: role }); t.role = role; saveCfg();
+        }, role === "Manager" ? "หลังบันทึก ระบบจะกันเวลาประชุมฝ่ายบริหารให้ทุกครั้งที่จัดตาราง" : "หลังบันทึก สอนช่วงประชุมได้ตามปกติ");
+      };
+      tr.querySelector(".tMax").onchange = (e) => {
+        const v = +e.target.value;
+        S.cfg.teacherMaxDay = Object.assign({}, S.cfg.teacherMaxDay);
+        if (v > 0) S.cfg.teacherMaxDay[tid] = v; else delete S.cfg.teacherMaxDay[tid];
+        saveCfg();
+        if (S.current) { S.current.v = TT.validate(S.data, S.cfg, S.current.rows); renderValidation(); }
+        const over = S.current && v > 0 ? S.cfg.days.filter((_, d) => (load[tid] ? [...load[tid]].filter(s => Math.floor(s / P) === d).length : 0) > v) : [];
+        toast(over.length ? `บันทึกแล้ว — ตารางปัจจุบันเกินในวัน${over.join(", ")} กดจัดตารางใหม่เพื่อใช้เงื่อนไขนี้` : "บันทึกเพดานคาบต่อวันแล้ว", over.length ? "err" : "ok");
+      };
+      tr.querySelector(".tLeave").onclick = () => { showTab("changes"); $("#lvT").value = tid; $("#lvNote").focus(); };
+      const see = tr.querySelector(".tSee"); if (see) see.onclick = () => goTeacher(tid);
+      tr.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+        S.cfg.extraUnavailable.splice(+b.dataset.del, 1); saveCfg();
+        toast("ลบเวลาไม่ว่างแล้ว มีผลตอนจัดตารางครั้งถัดไป", "ok"); S.renderTeachers();
+      });
+    });
+  };
+  $("#tSearch").oninput = () => S.renderTeachers(true);
+
+  // ================= เมนู: การเปลี่ยนแปลง / สอนแทน =================
+  const changeReqs = () => S.reqs.map((r, i) => [r, i]).filter(([r]) => r.type === "move" || r.type === "unavail");
+  S.updateChangeBadge = () => { const n = changeReqs().length; $("#chgBadge").hidden = !n; $("#chgBadge").textContent = n; };
+  S.renderChanges = function (keep) {
+    const P = S.cfg.periods;
+    S.updateChangeBadge();
+    if (!S.data) { $("#changesBox").innerHTML = `<p class="muted">นำเข้าข้อมูลและจัดตารางก่อน</p>`; return; }
+    const reqs = changeReqs();
+    const secOpts = S.data.sections.map(s => `<option value="${esc(s.id)}">${esc(s.subject + " " + s.name + " · " + s.groups.join(",") + " · " + s.teachers.map(tName).join(", "))}</option>`).join("");
+    $("#changesBox").innerHTML = `
+      <div class="panel"><h3>🙋 คำขอจากอาจารย์ <span class="pill">${reqs.length} รายการ</span></h3>
+        ${reqs.length ? reqs.map(([r, i]) => {
+          if (r.type === "move") {
+            const chk = S.current ? S.checkMove({ key: r.key, start: r.start, len: r.len }, r.to) : { ok: false, reasons: ["ยังไม่มีตาราง"] };
+            return `<div class="req"><span class="ric">↔️</span><div class="rbody"><b>${esc(r.name)}</b> ขอย้าย ${esc(r.label)}<br>${esc(slotName(r.start))} → <b>${esc(slotName(r.to))}</b>
+              <small>${esc(r.at)}${r.note ? " · " + esc(r.note) : ""} · ${chk.ok ? "✅ ตรวจแล้วไม่ชนใคร" : "⛔ ตอนนี้ย้ายไม่ได้: " + esc(chk.reasons.join(", "))}</small></div>
+              <button class="small primary" data-mvok="${i}" ${chk.ok ? "" : "disabled"}>อนุมัติ</button><button class="small ghost" data-no="${i}">ปฏิเสธ</button></div>`;
+          }
+          const hit = S.current ? S.current.rows.filter(x => x.teachers.includes(r.ref) && Math.floor(x.slot / P) === r.day && x.period >= r.p1 && x.period <= r.p2).length : 0;
+          return `<div class="req"><span class="ric">🧳</span><div class="rbody"><b>${esc(r.name)}</b> แจ้งสอนไม่ได้ วัน${esc(S.cfg.days[r.day] || "")} คาบ ${r.p1}${r.p2 > r.p1 ? "-" + r.p2 : ""}
+            <small>${esc(r.at)}${r.note ? " · " + esc(r.note) : ""} · กระทบตารางปัจจุบัน ${hit} คาบ</small></div>
+            <button class="small primary" data-unok="${i}">พิจารณา</button><button class="small ghost" data-no="${i}">ปฏิเสธ</button></div>`;
+        }).join("") : `<p class="muted">ไม่มีคำขอค้าง</p>`}</div>
+      <div class="two2">
+        <div class="panel"><h3>🧳 ลา / ไปราชการ</h3>
+          <div class="row"><label>ผู้สอน <select id="lvT">${tOptions()}</select></label></div>
+          <div class="row"><label>วัน <select id="lvDay">${S.cfg.days.map((d, i) => `<option value="${i}">${esc(d)}</option>`).join("")}</select></label>
+          <label>คาบ <select id="lvP1">${Array.from({ length: P }, (_, i) => `<option>${i + 1}</option>`).join("")}</select></label>
+          <label>ถึง <select id="lvP2">${Array.from({ length: P }, (_, i) => `<option ${i === P - 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label></div>
+          <div class="row"><input id="lvNote" placeholder="เหตุผล เช่น ไปราชการ" style="flex:1"><button type="button" id="lvGo" class="primary">วิเคราะห์ผลกระทบ</button></div></div>
+        <div class="panel"><h3>🔁 เปลี่ยนผู้สอน / สอนแทน</h3>
+          <div class="row"><label style="flex:1">ตอนเรียน <select id="sbSec" style="max-width:100%">${secOpts}</select></label></div>
+          <div class="row"><label>ผู้สอนใหม่ <select id="sbT">${tOptions()}</select></label><button type="button" id="sbGo" class="primary">ตรวจว่าสอนได้ไหม</button></div></div>
+      </div>
+      <div id="changesImp"></div>
+      <div class="panel"><h3>🗂 ประวัติการเปลี่ยนแปลง</h3><div id="chgHist"></div></div>`;
+    mountImpact($("#changesImp"), keep);
+    renderHist();
+    const box = $("#changesBox");
+    const dropReq = (i) => { S.reqs.splice(i, 1); try { localStorage.setItem("tt_requests", JSON.stringify(S.reqs)); } catch (e) { /* ignore */ } S.renderChanges(); if (S.renderReqs) S.renderReqs(); };
+    box.querySelectorAll("[data-no]").forEach(b => b.onclick = () => { const r = S.reqs[+b.dataset.no]; dropReq(+b.dataset.no); toast(`ปฏิเสธคำขอของ ${r.name} แล้ว`, "ok"); });
+    box.querySelectorAll("[data-mvok]").forEach(b => b.onclick = () => {
+      const i = +b.dataset.mvok, r = S.reqs[i];
+      if (!S.applyMove({ key: r.key, start: r.start, len: r.len }, r.to, true)) return toast("ย้ายไม่ได้แล้ว ตารางเปลี่ยนไปตั้งแต่ส่งคำขอ", "err");
+      const blk = S.current.rows.filter(x => (x.set || x.section) === r.key && x.slot >= r.to && x.slot < r.to + r.len);
+      S.current.v = TT.validate(S.data, S.cfg, S.current.rows); S.current.edited = true; S.persist(); renderValidation();
+      S.logChange(`อนุมัติคำขอย้ายคาบของ ${r.name}`, [{ text: `${r.label} ย้ายจาก ${slotName(r.start)} → ${slotName(r.to)}`, teachers: [...new Set(blk.flatMap(x => x.teachers).concat([r.ref]))], groups: [...new Set(blk.flatMap(x => x.groups))] }]);
+      dropReq(i);
+      toast(`อนุมัติแล้ว · ตรวจผล ${S.current.v.passed}/${S.current.v.total} เงื่อนไข · แจ้งเตือนผู้เกี่ยวข้องแล้ว`, "ok");
+    });
+    box.querySelectorAll("[data-unok]").forEach(b => b.onclick = () => {   // คำขอลา: ดูผลกระทบก่อนอนุมัติ
+      const i = +b.dataset.unok, r = S.reqs[i];
+      $("#lvT").value = r.ref; $("#lvDay").value = r.day; $("#lvP1").value = r.p1; $("#lvP2").value = r.p2; $("#lvNote").value = r.note || "แจ้งไม่สะดวก";
+      leave(() => { S.reqs.splice(i, 1); try { localStorage.setItem("tt_requests", JSON.stringify(S.reqs)); } catch (e) { /* ignore */ } S.updateChangeBadge(); });
+    });
+    $("#lvGo").onclick = () => leave();
+    $("#sbGo").onclick = substitute;
+  };
+  function leave(after) {
+    const tid = $("#lvT").value, d = +$("#lvDay").value, p1 = +$("#lvP1").value, p2 = Math.max(p1, +$("#lvP2").value), P = S.cfg.periods;
+    const bad = new Set(); for (let p = p1; p <= p2; p++) bad.add(d * P + p - 1);
+    const t = S.data.teachers.find(x => x.id === tid), note = $("#lvNote").value.trim() || "ลา/ไปราชการ";
+    impact(`${t.name} ${note} วัน${S.cfg.days[d]} คาบ ${p1}${p2 > p1 ? "-" + p2 : ""}`, bad, tid, () => {
+      S.cfg.extraUnavailable = S.cfg.extraUnavailable || [];
+      for (let p = p1; p <= p2; p++) S.cfg.extraUnavailable.push({ teacher_id: tid, day: S.cfg.days[d], period: p, reason: note });
+      saveCfg(); if (after) after();
+    });
+  }
+  function substitute() {
+    const sid = $("#sbSec").value, tid = $("#sbT").value, sec = S.data.sections.find(s => s.id === sid), t = S.data.teachers.find(x => x.id === tid);
+    if (sec.teachers.includes(tid)) return toast(`${t.name} สอนตอนนี้อยู่แล้ว`, "err");
+    const mine = S.current ? S.current.rows.filter(r => r.section === sid) : [];
+    const tm = TT.timeModel(S.data, S.cfg);
+    const busy = (r) => (tm.unav[tid] && tm.unav[tid].has(r.slot)) || S.current.rows.some(o => o !== r && o.slot === r.slot && o.teachers.includes(tid));
+    const clash = mine.filter(busy);
+    const old = sec.teachers.map(tName).join(", ");
+    resBox.innerHTML = "";
+    impBox.innerHTML = `<div class="imp"><b>เปลี่ยนผู้สอน ${esc(sec.subject + " " + sec.name)} จาก ${esc(old)} → ${esc(t.name)}</b>
+      <p>${clash.length ? `⚠ ${esc(t.name)} ไม่ว่าง ${clash.length} คาบ (${esc([...new Set(clash.map(r => slotName(r.slot)))].join(", "))}) — ระบบจะย้ายคาบเหล่านั้นไปช่องที่ทุกคนว่าง` : `✅ ${esc(t.name)} ว่างทุกคาบของวิชานี้ เปลี่ยนได้ทันทีโดยไม่ต้องย้ายเวลา`}</p>
+      <div class="row"><button type="button" class="primary" id="impGo">✓ เปลี่ยนผู้สอน</button><button type="button" class="ghost" id="impNo">ยกเลิก</button></div></div>`;
+    impBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("#impNo").onclick = () => { impBox.innerHTML = ""; };
+    $("#impGo").onclick = () => {
+      const oldIds = sec.teachers.slice(), newT = [tid];
+      S.cfg.teacherSubs = Object.assign({}, S.cfg.teacherSubs, { [sid]: newT }); saveCfg();
+      sec.teachers = newT.slice(); mine.forEach(r => { r.teachers = newT.slice(); });
+      impBox.innerHTML = "";
+      const res = minimalRepair(blocksWhere(r => r.section === sid && busy(r)));
+      S.renderChanges(true);
+      finish(`เปลี่ยนผู้สอน ${sec.subject} ${sec.name} → ${t.name}`, res.moved, res.stuck,
+        [{ text: `${sec.subject} ${sec.name} (${sec.groups.join(", ")}) เปลี่ยนผู้สอนจาก ${old} เป็น ${t.name}`, teachers: [tid, ...oldIds], groups: sec.groups }]);
+    };
+  }
+  // จากการ์ดรายละเอียดในตาราง: ผู้ดูแลกด "เปลี่ยนผู้สอน" ได้ทันที
+  S.openSubstitute = (sid) => { showTab("changes"); $("#sbSec").value = sid; $("#sbT").focus(); };
   function renderHist() {
     const ch = loadChanges().slice().reverse();
     $("#chgHist").innerHTML = ch.length ? ch.map(c => `<div class="hrow"><b>${esc(c.title)}</b> <small class="muted">${esc(c.at)}</small>${c.items.length ? `<ul>${c.items.map(i => `<li>${esc(i.text)}</li>`).join("")}</ul>` : ""}</div>`).join("") : `<p class="muted">ยังไม่มีการเปลี่ยนแปลง</p>`;
@@ -3287,7 +3404,6 @@ window.__startApp = function () {
   const _home = S.renderHome;
   S.renderHome = function () {
     _home();
-    renderChangePanel();
     const el = $("#myHome");
     if (!el || el.hidden) return;
     const { list } = myNotices();
@@ -3506,12 +3622,14 @@ window.__startApp = function () {
 
   function renderReqs() {
     S.reqs = loadReqs();
-    const n = S.reqs.length;
+    if (S.updateChangeBadge) S.updateChangeBadge();
+    const acct = (r) => r.type === "forgot" || r.type === "register";   // คำขอเรื่องตาราง ไปอยู่เมนูการเปลี่ยนแปลง
+    const n = S.reqs.filter(acct).length;
     $("#navBadge").hidden = !n; $("#navBadge").textContent = n;
     $("#reqPanel").hidden = !n;
     if (!n) return;
     $("#reqCount").textContent = n + " รายการ";
-    $("#reqList").innerHTML = S.reqs.map((r, i) => r.type === "move" ? (() => {
+    $("#reqList").innerHTML = S.reqs.map((r, i) => !acct(r) ? "" : r.type === "move" ? (() => {
       const chk = S.current && S.checkMove ? S.checkMove({ key: r.key, start: r.start, len: r.len }, r.to) : { ok: false, reasons: ["ยังไม่มีตาราง"] };
       return `<div class="req"><span class="ric">↔️</span><div class="rbody"><b>${esc(r.name)}</b> ขอย้าย ${esc(r.label)}
         <br>${esc(S.cfg.days[Math.floor(r.start / S.cfg.periods)])} คาบ ${r.start % S.cfg.periods + 1} → <b>${esc(S.cfg.days[Math.floor(r.to / S.cfg.periods)])} คาบ ${r.to % S.cfg.periods + 1}</b>

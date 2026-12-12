@@ -207,12 +207,14 @@
 
   function renderReqs() {
     S.reqs = loadReqs();
-    const n = S.reqs.length;
+    if (S.updateChangeBadge) S.updateChangeBadge();
+    const acct = (r) => r.type === "forgot" || r.type === "register";   // คำขอเรื่องตาราง ไปอยู่เมนูการเปลี่ยนแปลง
+    const n = S.reqs.filter(acct).length;
     $("#navBadge").hidden = !n; $("#navBadge").textContent = n;
     $("#reqPanel").hidden = !n;
     if (!n) return;
     $("#reqCount").textContent = n + " รายการ";
-    $("#reqList").innerHTML = S.reqs.map((r, i) => r.type === "move" ? (() => {
+    $("#reqList").innerHTML = S.reqs.map((r, i) => !acct(r) ? "" : r.type === "move" ? (() => {
       const chk = S.current && S.checkMove ? S.checkMove({ key: r.key, start: r.start, len: r.len }, r.to) : { ok: false, reasons: ["ยังไม่มีตาราง"] };
       return `<div class="req"><span class="ric">↔️</span><div class="rbody"><b>${esc(r.name)}</b> ขอย้าย ${esc(r.label)}
         <br>${esc(S.cfg.days[Math.floor(r.start / S.cfg.periods)])} คาบ ${r.start % S.cfg.periods + 1} → <b>${esc(S.cfg.days[Math.floor(r.to / S.cfg.periods)])} คาบ ${r.to % S.cfg.periods + 1}</b>

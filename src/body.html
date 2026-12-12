@@ -68,7 +68,9 @@
   <button data-tab="view" data-roles="admin,teacher,student"><span class="num">4</span><span id="viewNavLabel">ดูตาราง/ส่งออก</span></button>
   <button data-tab="report"><span class="num">5</span>รายงาน</button>
   <button data-tab="bench"><span class="num">6</span>หลักฐาน/ทดสอบ</button>
-  <button data-tab="users"><span class="num">7</span>จัดการผู้ใช้<span class="nbadge" id="navBadge" hidden></span></button>
+  <button data-tab="teachers"><span class="num">7</span>ข้อมูลอาจารย์</button>
+  <button data-tab="changes"><span class="num">8</span>การเปลี่ยนแปลง/สอนแทน<span class="nbadge" id="chgBadge" hidden></span></button>
+  <button data-tab="users"><span class="num">9</span>จัดการผู้ใช้<span class="nbadge" id="navBadge" hidden></span></button>
 </nav>
 <main>
 <section class="tab" id="import">
@@ -215,6 +217,17 @@
     <p class="analogy">💡 ตารางนี้ตอบคำถามว่า "ถ้ามหาวิทยาลัยใหญ่ขึ้น 10 เท่า ระบบยังไหวไหม" — ดูคอลัมน์ <b>คาบที่ขาด</b> (ควรเป็น 0) และ <b>เวลาเฉลี่ย</b> (ควรน้อย)</p>
     <table class="list" id="stressTable"></table>
   </div>
+</section>
+<section class="tab" id="teachers" hidden>
+  <h2>ข้อมูลอาจารย์</h2>
+  <div class="row noprint"><input id="tSearch" placeholder="ค้นหาชื่อหรือรหัส"></div>
+  <div id="teachersImp"></div>
+  <div id="teachersBox"></div>
+</section>
+<section class="tab" id="changes" hidden>
+  <h2>การเปลี่ยนแปลงระหว่างภาคเรียน / สอนแทน</h2>
+  <p class="muted">ปรับตารางเฉพาะจุดเมื่อมีเหตุการณ์ โดยไม่จัดใหม่ทั้งหมด · ทุกการเปลี่ยนแปลงถูกบันทึกและแจ้งเตือนอาจารย์/นักศึกษาที่เกี่ยวข้อง</p>
+  <div id="changesBox"></div>
 </section>
 <section class="tab" id="users" hidden>
   <h2>จัดการผู้ใช้และบทบาท</h2>

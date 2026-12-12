@@ -12,6 +12,8 @@
     document.querySelectorAll("section.tab").forEach(s => s.hidden = s.id !== id);
     if (id === "view") renderView();
     if (id === "report") renderReport();
+    if (id === "teachers" && S.renderTeachers) S.renderTeachers();
+    if (id === "changes" && S.renderChanges) S.renderChanges();
   }
   // เอฟเฟกต์คลื่นตอนกดปุ่ม
   document.addEventListener("pointerdown", (e) => {
