@@ -107,6 +107,7 @@
     if (r === "admin") {
       $("#vType").value = "group"; $("#vEntity").innerHTML = "";   // เริ่มที่มุมมองตารางกลุ่มเสมอ
       showTab(S.current ? "view" : "import"); renderUsers();
+      if (S.maybeTour) S.maybeTour();
       if (S.reqs.length) setTimeout(() => toast(`🔔 มีคำขอรอดำเนินการ ${S.reqs.length} รายการ (เมนูจัดการผู้ใช้)`, "ok"), 1200);
       return;
     }

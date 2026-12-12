@@ -351,3 +351,47 @@ a.manual:hover { background: rgba(255,255,255,.28); }
 .mapcard label { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
 .mapcard select { max-width: 60%; padding: 4px 6px; }
 .mapcard small { font-size: 11.5px; word-break: break-all; }
+
+/* ---------- ux.js: การ์ดรายละเอียด / ไฮไลต์ / ตอนนี้-ถัดไป / heatmap / ทัวร์ ---------- */
+table.grid td.cell { cursor: pointer; transition: opacity .15s, transform .15s, box-shadow .15s; }
+table.grid td.cell.dim { opacity: .35; }
+table.grid td.cell.picked { outline: 3px solid var(--pri); outline-offset: -3px; }
+table.grid td.cell:focus-visible { outline: 3px solid var(--pri2); outline-offset: -3px; }
+#cellPop { position: fixed; z-index: 60; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 50px rgba(16,24,40,.22); padding: 14px 16px 12px; max-height: 80vh; overflow: auto; animation: fadeUp .18s ease; }
+#cellPop .x { position: absolute; top: 8px; right: 8px; border: 0; background: transparent; font-size: 16px; padding: 4px 8px; }
+#cellPop .pk { height: 6px; border-radius: 6px; margin: -4px 30px 10px 0; border-left: 0 !important; }
+#cellPop h4 { margin: 0 0 4px; font-size: 16px; font-family: "Prompt", sans-serif; font-weight: 500; }
+#cellPop .when { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; }
+#cellPop dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0 0 8px; font-size: 13.5px; }
+#cellPop dt { color: var(--muted); } #cellPop dd { margin: 0; }
+#cellPop h5 { margin: 10px 0 6px; font-size: 13.5px; }
+#cellPop .why { list-style: none; padding: 0; margin: 0; font-size: 13px; color: #166534; }
+#cellPop .why li { padding: 2px 0; }
+#cellPop .bars div { display: grid; grid-template-columns: 1fr 90px 28px; gap: 6px; align-items: center; font-size: 12px; margin: 3px 0; }
+#cellPop .bars i { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #fca5a5, var(--err)); min-width: 3px; }
+#cellPop .bars b { text-align: right; font-weight: 500; color: var(--muted); }
+#cellPop .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#cellPop .chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--pri-soft); border-color: #c7d2fe; }
+#cellPop .chip:disabled { opacity: 1; cursor: default; }
+.small { font-size: 12.5px; }
+#nowNext { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: linear-gradient(90deg, #eef3ff, #f6efff); border: 1px solid #dbe3ff; border-radius: 12px; padding: 9px 14px; margin: -4px 0 12px; font-size: 14px; }
+#nowNext .live { color: var(--err); font-weight: 600; animation: blink 1.4s infinite; }
+#nowNext .nx { background: var(--pri); color: #fff; border-radius: 999px; padding: 1px 10px; font-size: 12.5px; }
+#nowNext .sep { width: 1px; height: 18px; background: #c7d2fe; margin: 0 4px; }
+@keyframes blink { 50% { opacity: .4; } }
+.heat table { border-collapse: separate; border-spacing: 1px; font-size: 11.5px; }
+.heat th { font-weight: 500; color: #3a4357; padding: 2px 6px; white-space: nowrap; text-align: left; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.heat td { width: 13px; height: 18px; background: #eef1f7; border-radius: 3px; }
+.heat td.on { background: linear-gradient(135deg, var(--pri), var(--pri2)); }
+.heat td.lk { background: repeating-linear-gradient(45deg, #e5e7eb 0 3px, #f3f4f6 3px 6px); }
+.heat td.d0 { box-shadow: inset 2px 0 0 #fff, -2px 0 0 #cbd5e1; }
+.heat td.n { width: auto; background: none; padding-left: 8px; color: var(--muted); }
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 80; }
+#tourTip { position: fixed; z-index: 70; background: #1e2533; color: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 14px 40px rgba(0,0,0,.3); animation: fadeUp .2s ease; }
+#tourTip p { margin: 4px 0 10px; font-size: 14px; opacity: .9; }
+#tourTip div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#tourTip .ghost { color: #fff; border-color: rgba(255,255,255,.3); }
+#tourTip .muted { color: #cbd5e1; }
+.tourOn { box-shadow: 0 0 0 4px #fbbf24 !important; position: relative; z-index: 69; }
+@media (prefers-reduced-motion: reduce) { #cellPop, #tourTip, #nowNext .live { animation: none; } table.grid td.cell { transition: none; } }
+@media print { #cellPop, #nowNext, #tourTip, #confetti { display: none !important; } }

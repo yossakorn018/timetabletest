@@ -159,6 +159,8 @@
       t.addEventListener("drop", (e) => { e.preventDefault(); if (drag && lastTarget !== null) applyMove(drag, lastTarget); });
     });
   };
+  S.checkMove = (d, s) => checkMove(d, s);
+  S.applyMove = (d, s, silent) => applyMove(d, s, silent);
   function applyMove(d, newStart, silent) {
     const res = checkMove(d, newStart);
     if (!res.ok) { if (!silent) toast("ย้ายไม่ได้: " + res.reasons.join(", "), "err"); return false; }

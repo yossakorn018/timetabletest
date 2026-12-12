@@ -13,7 +13,7 @@ sample_js = ""
 sp = d / "sample.json"
 if sp.exists():
     sample_js = "window.SAMPLE=" + sp.read_text(encoding="utf-8") + ";\n"
-app = sample_js + (d / "app.js").read_text(encoding="utf-8").replace("/*FEATURES*/", (d / "features.js").read_text(encoding="utf-8")).replace("/*AUTH*/", (d / "auth.js").read_text(encoding="utf-8"))
+app = sample_js + (d / "app.js").read_text(encoding="utf-8").replace("/*FEATURES*/", (d / "features.js").read_text(encoding="utf-8") + "\n" + (d / "ux.js").read_text(encoding="utf-8")).replace("/*AUTH*/", (d / "auth.js").read_text(encoding="utf-8"))
 # ห่อแอปเป็นฟังก์ชัน ให้ cloud.js ดึงข้อมูลกลางก่อนแล้วค่อยเริ่มแอป
 i = app.index("(function () {"); j = app.rindex("})();")
 app = app[:i] + "window.__startApp = function () {" + app[i + len("(function () {"):j] + "};" + app[j + len("})();"):]

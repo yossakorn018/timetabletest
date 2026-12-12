@@ -273,6 +273,7 @@
     status.textContent = (S.cancel ? "ยกเลิกระหว่างทาง ใช้ผลที่ดีที่สุดที่ได้ " : "เสร็จแล้ว ") +
       `seed ${best.seed}: ผ่าน ${best.v.passed}/${best.v.total} เงื่อนไข, ชน ${best.v.conflicts}, ขาด ${best.unplacedHours} คาบ`;
     renderCompare(); renderRuns(); renderValidation(); markDone();
+    if (best.v.passed === best.v.total && S.celebrate) S.celebrate();
     toast(best.v.passed === best.v.total ? "จัดตารางสำเร็จ ผ่านทุกเงื่อนไข" : "จัดได้บางส่วน ดูรายละเอียดที่หน้าตรวจผล", best.v.passed === best.v.total ? "ok" : "err");
   };
   function renderCompare() {
@@ -397,6 +398,7 @@
     $("#gridTitle").textContent = `ตาราง${{ group: "เรียน", teacher: "สอน", room: "การใช้พื้นที่" }[type]}: ${opt ? opt.textContent : id}`;
     $("#gridBox").innerHTML = gridHTML(type, id);
     if (S.isAdmin()) S.attachDnD();
+    if (S.afterView) S.afterView();
     S.renderMine();
     $("#printWho").textContent = $("#gridTitle").textContent;
     $("#printInfo").textContent = `seed ${S.current.seed} · ผ่าน ${S.current.v.passed}/${S.current.v.total} เงื่อนไข · พิมพ์ ${new Date().toLocaleString("th-TH")}`;
@@ -468,6 +470,7 @@
       <h3>อัตราการใช้ห้องและสนาม (จาก ${st.freeSlots} ช่องที่จัดได้)</h3>
       <table class="list"><tr><th>ห้อง/สนาม</th><th>คาบที่ใช้</th><th>อัตราใช้</th><th></th></tr>${rooms.map(([r, n]) =>
         `<tr><td>${esc(r)}</td><td>${n}</td><td>${(n / st.freeSlots * 100).toFixed(0)}%</td><td><div class="hbar" style="width:${n / st.freeSlots * 100}%"></div></td></tr>`).join("")}</table>`;
+    if (S.afterReport) S.afterReport();
   }
 
 /*FEATURES*/
